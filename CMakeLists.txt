@@ -1,6 +1,11 @@
-cmake_minimum_required(VERSION 3.10.0)
+cmake_minimum_required(VERSION 3.15)
 project(NesoraVoiceManager VERSION 0.1.0 LANGUAGES C CXX)
 
+set(wxBUILD_SHARED OFF CACHE BOOL "Link wxWidgets into the manager" FORCE)
+if(MSVC)
+    set(wxBUILD_USE_STATIC_RUNTIME ON CACHE BOOL "Build wxWidgets with the static MSVC runtime" FORCE)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 add_subdirectory(lib/wxWidgets)
 
 add_executable(NesoraVoiceManager WIN32
@@ -8,16 +13,16 @@ add_executable(NesoraVoiceManager WIN32
     src/InstallationLocation.cpp
     src/VoiceCatalog.cpp)
 target_include_directories(NesoraVoiceManager PRIVATE lib)
+if(WIN32)
+    target_sources(NesoraVoiceManager PRIVATE lib/wxWidgets/include/wx/msw/wx.rc)
+endif()
 if(MSVC)
-    target_compile_options(NesoraVoiceManager PRIVATE /utf-8)
+    target_compile_options(NesoraVoiceManager PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
 endif()
 
 target_link_libraries(NesoraVoiceManager wx::core wx::base)
-if(WIN32 AND wxBUILD_SHARED)
-    add_custom_command(TARGET NesoraVoiceManager POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:wx::core>" "$<TARGET_FILE:wx::base>"
-            "$<TARGET_FILE_DIR:NesoraVoiceManager>" VERBATIM)
+if(APPLE)
+    target_link_libraries(NesoraVoiceManager "-framework CoreFoundation")
 endif()
 
 target_compile_features(NesoraVoiceManager PUBLIC cxx_std_17)

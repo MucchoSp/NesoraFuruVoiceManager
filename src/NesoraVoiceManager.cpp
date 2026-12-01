@@ -58,7 +58,7 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
         SetStatusText(wxS("本体フォルダー内に voices が見つかりません。"));
 
     if (!SaveInstallationRoot(root))
-        SetStatusText(wxS("本体の場所を location.json に保存できませんでした。"));
+        SetStatusText(wxS("環境変数 NESORA_FURU_PATH の登録に失敗しました。"));
 }
 
 void NesoraVoiceManagerFrame::ChooseFolder()
