@@ -21,8 +21,5 @@ if(MSVC)
 endif()
 
 target_link_libraries(NesoraVoiceManager wx::core wx::base)
-if(APPLE)
-    target_link_libraries(NesoraVoiceManager "-framework CoreFoundation")
-endif()
 
 target_compile_features(NesoraVoiceManager PUBLIC cxx_std_17)

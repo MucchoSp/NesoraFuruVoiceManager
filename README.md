@@ -6,15 +6,20 @@
 
 ## 他のアプリやプラグインから本体を探す
 
-マネージャーは起動時に、自身があるディレクトリの絶対パスをユーザー環境変数 `NESORA_FURU_PATH` に登録します。macOS のアプリバンドルでは `.app` が置かれているディレクトリを登録します。音諳を移動したら、移動先でマネージャーを一度起動してください。
+マネージャーは起動時に、自身があるディレクトリの絶対パスを `location.txt` に保存します。macOS のアプリバンドルでは `.app` が置かれているディレクトリを保存します。音諳を移動したら、移動先でマネージャーを一度起動してください。
 
-ホストアプリはこの変数を読み、合成器には `nesora`、声の一覧には `voices` をパスとして結合してください。Windows の C++ から日本語を含むパスを取得するには `GetEnvironmentVariableW`、macOS・Linux では `getenv("NESORA_FURU_PATH")` を利用できます。
-
-| OS | 登録と反映 |
+| OS | 保存先 |
 | --- | --- |
-| Windows | 現在のユーザーの環境変数に保存し、エクスプローラーなどに変更を通知します。 |
-| macOS | `launchctl setenv` で現在のログインセッションに設定します。ユーザーの LaunchAgent が次回以降のログイン時に再設定します。 |
-| Linux | systemd ユーザーセッションに対応します。`systemctl --user set-environment` で反映し、`environment.d` に次回以降のログイン用の値を保存します。 |
+| Windows | `%LOCALAPPDATA%\Nesora\NesoraFuru\location.txt` |
+| macOS | `~/Library/Application Support/Nesora/NesoraFuru/location.txt` |
+| Linux | `$XDG_CONFIG_HOME/nesora/NesoraFuru/location.txt`（未設定の場合は `~/.config/nesora/NesoraFuru/location.txt`） |
 
-プラグインはホストアプリの環境変数を読みます。登録後にホストを起動してください。以前から開いている端末やランチャーが古い環境を引き継いでいる場合は、その起動元も開き直してください。Linux ではホストの起動元が systemd ユーザーセッションの環境を引き継ぐ必要があります。
+ファイルは BOM なしの UTF-8 で、各行の末尾は LF です。1 行目はファイル形式のバージョン `1`、2 行目は本体ディレクトリの絶対パスです。
+
+```text
+1
+D:\Nesora\NesoraFuru
+```
+
+アプリやプラグインは 1 行目のバージョンを確認し、2 行目を改行だけ取り除いてそのままパスとして使います。合成器を開くには `nesora`、声の一覧を開くには `voices` を結合してください。
 
