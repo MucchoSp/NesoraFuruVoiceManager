@@ -17,12 +17,15 @@ public:
 private:
     void ChooseFolder();
     void LoadFolder(const wxString& folder);
+    void ShowCharacter();
     void ShowSelection();
+    const VoiceInfo* SelectedVoice() const;
+    void OpenEditor(bool prosody);
 
     VoiceCatalog catalog;
-    wxStaticText* folderLabel;
-    wxListBox* voiceList;
-    wxStaticText* versionLabel;
+    wxStaticText *folderLabel, *versionLabel, *voicePath;
+    wxListBox *characterList, *voiceList;
+    wxButton *voiceButton, *prosodyButton;
     wxTextCtrl* description;
-    wxString currentFolder;
+    wxString currentFolder, voiceMaker, prosodyMaker;
 };

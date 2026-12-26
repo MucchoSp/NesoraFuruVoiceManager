@@ -4,18 +4,24 @@
 #include <string>
 #include <vector>
 
-struct VoiceInfo
-{
+struct VoiceInfo {
+    std::filesystem::path folder;
+    std::string style; // Empty for a voice stored directly in the character folder.
     std::string name;
     std::string version;
     std::string description;
 };
 
-struct VoiceCatalog
-{
+struct Character {
+    std::filesystem::path folder;
+    std::string name;
+    std::string description;
     std::vector<VoiceInfo> voices;
+};
+
+struct VoiceCatalog {
+    std::vector<Character> characters;
     std::size_t unreadable = 0;
 };
 
-// Reads voices/<folder>/voice.json. Directory access errors propagate to the caller.
 VoiceCatalog ReadVoiceCatalog(const std::filesystem::path& root);
