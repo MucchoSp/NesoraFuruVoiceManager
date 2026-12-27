@@ -16,6 +16,12 @@ public:
 
 private:
     void ChooseFolder();
+    void EditCharacter(bool create);
+    void DuplicateCharacter();
+    void DeleteCharacter();
+    void ReloadSelection(const std::filesystem::path& character, const std::filesystem::path& style = {});
+    void AddStyle(bool duplicate);
+    void DeleteStyle();
     void LoadFolder(const wxString& folder);
     void ShowCharacter();
     void ShowSelection();
@@ -25,7 +31,9 @@ private:
     VoiceCatalog catalog;
     wxStaticText *folderLabel, *versionLabel, *voicePath;
     wxListBox *characterList, *voiceList;
-    wxButton *voiceButton, *prosodyButton;
+    wxButton *editButton, *voiceButton, *prosodyButton;
+    wxButton *copyCharacter, *deleteCharacter;
+    wxButton *newStyle, *copyStyle, *deleteStyle;
     wxTextCtrl* description;
     wxString currentFolder, voiceMaker, prosodyMaker;
 };

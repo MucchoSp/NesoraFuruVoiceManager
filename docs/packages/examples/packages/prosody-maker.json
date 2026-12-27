@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "id": "prosody-maker",
+  "version": "0.1.0",
+  "platform": "win-x64",
+  "requires": {
+    "preview": {
+      "engine": {
+        "minimumVersion": "0-4.0.4.0",
+        "abiVersion": 1,
+        "voiceFormatVersion": 2,
+        "features": [
+          "ruleProsody",
+          "prosodyJson"
+        ]
+      },
+      "dictionaryId": "open_jtalk_dic_utf_8-1.11"
+    }
+  },
+  "files": [
+    {
+      "path": "applications/ProsodyMaker/NesoraFuruProsodyMaker.exe",
+      "size": 5625856,
+      "sha256": "50e0b97c17c2389bb0079aad6573372cd473c9e166d5feca3ee2dd38b5b35b40"
+    },
+    {
+      "path": "licenses/prosody-maker/LICENSE.txt",
+      "size": 1084,
+      "sha256": "4a4dd69f9c8745fd02a5474fcb5869c2bcb45b02a91e9c0b989192c4d0b002c3"
+    }
+  ]
+}

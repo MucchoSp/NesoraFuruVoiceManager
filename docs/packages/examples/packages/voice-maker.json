@@ -1,0 +1,92 @@
+{
+  "formatVersion": 1,
+  "id": "voice-maker",
+  "version": "0.1.0",
+  "platform": "win-x64",
+  "requires": {
+    "preview": {
+      "engine": {
+        "minimumVersion": "0-4.0.4.0",
+        "abiVersion": 1,
+        "voiceFormatVersion": 2,
+        "features": [
+          "ruleProsody",
+          "prosodyJson"
+        ]
+      },
+      "dictionaryId": "open_jtalk_dic_utf_8-1.11"
+    }
+  },
+  "files": [
+    {
+      "path": "applications/VoiceMaker/NesoraFuruVoiceMaker.exe",
+      "size": 6255616,
+      "sha256": "cbcc18be71529125e13a95de21e6091b2720ee0887d1f625cad726ad94361479"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/00-built-in.json",
+      "size": 7215,
+      "sha256": "590f21a6f5c3b56db51348f48f76afa38ec1c26160c785d07fb7038f07757d9e"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/20-high-resonance-width.json",
+      "size": 551,
+      "sha256": "53925fc306753841b049dc99d9f25ea633d271b276c031c718b90b7291160784"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/30-vowel-bands.json",
+      "size": 3344,
+      "sha256": "81aa500c6f9561f54cf6eebc3dbdc444f524a2bbe427f32033cd34a174290ee2"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/31-vowel-shape.json",
+      "size": 7859,
+      "sha256": "c24e94e204808e6738a691862940313cbafdfd31317992585cda8664551ef28f"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/32-vowel-and-nasal-balance.json",
+      "size": 3909,
+      "sha256": "6b38eeefbb1cb963becce47acbecbd8518c034f8e6964eb9dce78682e893f762"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/40-consonant-articulation.json",
+      "size": 6076,
+      "sha256": "171c71b5f496e4b196a5c16fe00aa916a77ee8537d5f74ad33ddf9f02c423691"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/50-timbre-recipes.json",
+      "size": 4308,
+      "sha256": "bc6e75ead53d214211c9181045579253ae9a60c5a126ff8eaf740ee27c3acedc"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/60-harmonic-balance.json",
+      "size": 2373,
+      "sha256": "ff940d8e20d1900f96e9a8c92783e2e9bab282c467a85f2ff2ee4ea26f695001"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/61-harmonic-bands.json",
+      "size": 2441,
+      "sha256": "6bbde46b73835215795122d2ac2e0c4cd65da8ff21f06ed6fc0a719510ba7752"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/62-breath-color.json",
+      "size": 2670,
+      "sha256": "785e2faf75064f3d53d981cc72c879eedf7028ceceb85fee5532aa5c4f793442"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/63-phonation.json",
+      "size": 2930,
+      "sha256": "6097fda1f0646c96e4ccd370e1c9f6ecab1eb79e0c57236eeb8e04a29d5a0229"
+    },
+    {
+      "path": "applications/VoiceMaker/abstract-controls/64-grain-pattern.json",
+      "size": 1329,
+      "sha256": "3ce3c3e7bef5769e9414dfe1cb7e8543f6c4f1062ec31c5a0e78723ccb6e4304"
+    },
+    {
+      "path": "licenses/voice-maker/LICENSE.txt",
+      "size": 1086,
+      "sha256": "15b9320d463a38bb04a4fec158cad871974d9b142779add4f0eb4c9492a6e9fa"
+    }
+  ]
+}

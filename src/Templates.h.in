@@ -1,0 +1,3 @@
+#pragma once
+constexpr unsigned char initialVoice[] = { @NesoraFuru_bytes@ 0 };
+constexpr unsigned char initialProsody[] = { @prosody_bytes@ 0 };

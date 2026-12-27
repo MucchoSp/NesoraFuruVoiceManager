@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "id": "manager",
+  "version": "0.1.0",
+  "platform": "win-x64",
+  "requires": {},
+  "files": [
+    {
+      "path": "NesoraVoiceManager.exe",
+      "size": 7080448,
+      "sha256": "5b6dac83df4a2285ffc18860c4b3f0b85637a02c622489baa39dbefd2c71bbf6"
+    },
+    {
+      "path": "README.txt",
+      "size": 1326,
+      "sha256": "e40cc60d74c937b421ae272c91f593a6f3c02f47b492288723065a8271972faf"
+    },
+    {
+      "path": "docs/file-formats.md",
+      "size": 8992,
+      "sha256": "0eb01b4f96848fb2d82697ba52958bc7e532de333c20abbbf55dea1508c7df2d"
+    },
+    {
+      "path": "licenses/manager/LICENSE.txt",
+      "size": 1084,
+      "sha256": "4a4dd69f9c8745fd02a5474fcb5869c2bcb45b02a91e9c0b989192c4d0b002c3"
+    }
+  ]
+}

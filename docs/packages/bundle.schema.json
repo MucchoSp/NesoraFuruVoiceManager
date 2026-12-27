@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "音諳ふる 全部入り 形式1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formatVersion", "id", "version", "platform", "packages"],
+  "properties": {
+    "formatVersion": {
+      "const": 1
+    },
+    "id": {
+      "const": "nesora-furu"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]{4}\\.(0[1-9]|1[0-2])\\.[1-9][0-9]*$"
+    },
+    "platform": {
+      "const": "win-x64"
+    },
+    "packages": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "$ref": "#/$defs/archive"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "manager"
+              }
+            }
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "voice-maker"
+              }
+            }
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "prosody-maker"
+              }
+            }
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "engine"
+              }
+            }
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "dictionary"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "archive", "sha256"],
+      "properties": {
+        "id": {
+          "enum": ["manager", "voice-maker", "prosody-maker", "engine", "dictionary"]
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^((0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)|0-4\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*))$"
+        },
+        "dictionaryId": {
+          "type": "string",
+          "pattern": "^open_jtalk_dic_utf_8-(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+        },
+        "archive": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*\\.zip$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "enum": ["engine"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "type": "string",
+                "pattern": "^0-4\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "version": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "enum": ["dictionary"]
+              }
+            }
+          },
+          "then": {
+            "required": ["dictionaryId"]
+          },
+          "else": {
+            "not": {
+              "required": ["dictionaryId"]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

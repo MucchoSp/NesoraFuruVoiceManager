@@ -12,6 +12,7 @@ wxIMPLEMENT_APP(NesoraVoiceManager);
 
 bool NesoraVoiceManager::OnInit()
 {
+    wxInitAllImageHandlers();
     auto* frame = new NesoraVoiceManagerFrame();
     frame->Show();
     return true;
@@ -23,14 +24,24 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
     auto* panel = new wxPanel(this);
     const int gap = FromDIP(10);
     auto* layout = new wxBoxSizer(wxVERTICAL);
-    auto* choose = new wxButton(panel, wxID_OPEN, wxS("声を表示するフォルダーを選ぶ…"));
-    layout->Add(choose, 0, wxALL, gap);
+    auto* choose = new wxButton(panel, wxID_OPEN, wxS("フォルダーを選ぶ…"));
+    auto* toolbar = new wxBoxSizer(wxHORIZONTAL);
+    auto* create = new wxButton(panel, wxID_NEW, wxS("キャラクターを作成…"));
+    editButton = new wxButton(panel, wxID_EDIT, wxS("キャラクターを編集…"));
+    auto* refresh = new wxButton(panel, wxID_REFRESH, wxS("再読み込み"));
+    for (auto button : {choose, refresh, create, editButton}) toolbar->Add(button, 0, wxRIGHT, gap);
+    layout->Add(toolbar, 0, wxALL, gap);
+    create->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { EditCharacter(true); });
+    editButton->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { EditCharacter(false); });
+    refresh->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { if (!currentFolder.empty()) LoadFolder(currentFolder); });
     folderLabel = new wxStaticText(panel, wxID_ANY, wxS("フォルダー未選択"),
                                    wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_MIDDLE);
     layout->Add(folderLabel, 0, wxEXPAND | wxLEFT | wxRIGHT, gap);
 
     auto* lists = new wxBoxSizer(wxHORIZONTAL);
-    auto column = [&](const wxString& label) {
+    auto* characterActions = new wxBoxSizer(wxHORIZONTAL);
+    auto* styleActions = new wxBoxSizer(wxHORIZONTAL);
+    auto column = [&](const wxString& label, wxSizer* commands) {
         auto* group = new wxBoxSizer(wxVERTICAL);
         auto* heading = new wxStaticText(panel, wxID_ANY, label);
         heading->SetFont(GetFont().Bold());
@@ -38,11 +49,27 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
         auto* list = new wxListBox(panel, wxID_ANY, wxDefaultPosition, wxDefaultSize, 0, nullptr, wxLB_HSCROLL);
         list->SetName(label);
         group->Add(list, 1, wxEXPAND);
+        group->Add(commands, 0, wxEXPAND | wxTOP, gap / 2);
         lists->Add(group, 1, wxEXPAND | wxRIGHT, gap);
         return list;
     };
-    characterList = column(wxS("キャラクター"));
-    voiceList = column(wxS("話し方"));
+    characterList = column(wxS("キャラクター"), characterActions);
+    voiceList = column(wxS("話し方"), styleActions);
+    copyCharacter = new wxButton(panel, wxID_ANY, wxS("キャラクターを複製…"));
+    deleteCharacter = new wxButton(panel, wxID_ANY, wxS("キャラクターを削除…"));
+    characterActions->Add(copyCharacter, 1, wxRIGHT, gap / 2);
+    characterActions->Add(deleteCharacter, 1);
+    copyCharacter->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { DuplicateCharacter(); });
+    deleteCharacter->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { DeleteCharacter(); });
+    newStyle = new wxButton(panel, wxID_ANY, wxS("新規作成…"));
+    copyStyle = new wxButton(panel, wxID_ANY, wxS("複製…"));
+    deleteStyle = new wxButton(panel, wxID_ANY, wxS("削除…"));
+    styleActions->Add(newStyle, 1, wxRIGHT, gap / 2);
+    styleActions->Add(copyStyle, 1, wxRIGHT, gap / 2);
+    styleActions->Add(deleteStyle, 1);
+    newStyle->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { AddStyle(false); });
+    copyStyle->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { AddStyle(true); });
+    deleteStyle->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { DeleteStyle(); });
     layout->Add(lists, 2, wxEXPAND | wxLEFT | wxTOP, gap);
     versionLabel = new wxStaticText(panel, wxID_ANY, {}, wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
     versionLabel->SetFont(GetFont().Bold());
@@ -61,8 +88,8 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
     panel->SetSizer(layout);
     CreateStatusBar();
     SetStatusText(wxS("voices フォルダーのある音諳本体のフォルダーを選んでください。"));
-    SetMinClientSize(FromDIP(wxSize(460, 390)));
-    SetClientSize(FromDIP(wxSize(700, 520)));
+    SetMinClientSize(FromDIP(wxSize(630, 390)));
+    SetClientSize(FromDIP(wxSize(760, 540)));
 
     choose->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ChooseFolder(); });
     characterList->Bind(wxEVT_LISTBOX, [this](wxCommandEvent&) { ShowCharacter(); });
@@ -83,7 +110,7 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
     if (wxDirExists(wxFileName(root, wxS("voices")).GetFullPath()))
         LoadFolder(root);
     else
-        SetStatusText(wxS("本体フォルダー内に voices が見つかりません。"));
+        SetStatusText(wxS("「キャラクターを作成」で voices と最初の声を作成できます。"));
 
     if (wxDirExists(wxFileName(root, wxS("voices")).GetFullPath()) && !SaveInstallationRoot(root))
         SetStatusText(wxS("本体の場所を location.txt に保存できませんでした。"));
@@ -116,7 +143,7 @@ void NesoraVoiceManagerFrame::LoadFolder(const wxString& folder)
     characterList->Clear();
     size_t count = 0;
     for (const auto& character : catalog.characters) {
-        characterList->Append(wxString::FromUTF8(character.name) +
+        characterList->Append(wxString::FromUTF8(character.name) + (character.duplicateId ? wxS("　[ID 重複]") : wxS("")) +
                               wxString::Format(wxS("　(%zu)"), character.voices.size()));
         count += character.voices.size();
     }
@@ -136,9 +163,12 @@ void NesoraVoiceManagerFrame::ShowCharacter()
     if (index != wxNOT_FOUND) {
         const auto& character = catalog.characters[index];
         for (const auto& voice : character.voices) {
-            auto label = voice.style.empty() ? wxString(wxS("標準（直下）")) : wxString::FromUTF8(voice.style);
-            if (voice.name != character.name && voice.name != voice.style)
+            auto label = wxString::FromUTF8(voice.Label());
+            if (voice.styleName.empty() && voice.name != character.name && voice.name != voice.style)
                 label += wxS("　／　") + wxString::FromUTF8(voice.name);
+            if (!voice.id.empty() && voice.id == character.defaultVoiceId && !voice.duplicateId) label += wxS("　[既定]");
+            if (voice.format == VoiceInfo::Format::Unsupported) label += wxS("　[未対応の形式]");
+            if (voice.duplicateId) label += wxS("　[ID 重複]");
             voiceList->Append(label);
         }
         voiceList->SetSelection(0);
@@ -156,8 +186,16 @@ const VoiceInfo* NesoraVoiceManagerFrame::SelectedVoice() const
 void NesoraVoiceManagerFrame::ShowSelection()
 {
     const auto* voice = SelectedVoice();
-    voiceButton->Enable(voice != nullptr);
-    prosodyButton->Enable(voice != nullptr);
+    const bool supported = voice && voice->format != VoiceInfo::Format::Unsupported;
+    const bool hasCharacter = characterList->GetSelection() != wxNOT_FOUND;
+    for (auto* button : {editButton, copyCharacter, deleteCharacter, newStyle}) button->Enable(hasCharacter);
+    copyStyle->Enable(supported);
+    const bool last = voice && catalog.characters[characterList->GetSelection()].voices.size() == 1;
+    deleteStyle->Enable(supported && !last);
+    deleteStyle->SetToolTip(last ? wxS("最後の話し方は削除できません。先に別の話し方を作成してください。")
+                                 : wxS("選択した話し方を削除し、データを退避します。"));
+    voiceButton->Enable(supported);
+    prosodyButton->Enable(supported);
     wxString heading = wxS("話し方を選択してください"), details, folder;
     if (voice) {
         const auto& character = catalog.characters[characterList->GetSelection()];
@@ -168,6 +206,12 @@ void NesoraVoiceManagerFrame::ShowSelection()
             if (!details.empty()) details += "\n\n";
             details += wxString::FromUTF8(voice->description);
         }
+        if (!supported) details = wxS("未対応の声ファイル形式です。対応するバージョンの音諳を使用してください。\n") + details;
+        else if (voice->format == VoiceInfo::Format::V2) heading += wxS("　形式 2");
+        else heading += voice->format == VoiceInfo::Format::V1 ? wxS("　形式 1") : wxS("　従来形式");
+        if (!character.reading.empty()) details = wxS("読み　") + wxString::FromUTF8(character.reading) + "\n" + details;
+        if (voice->duplicateId) details = wxS("同じ ID の話し方が複数あります。\n") + details;
+        if (!voice->id.empty()) details += wxS("\n声の ID　") + wxString::FromUTF8(voice->id);
         folder = wxString::FromUTF8(voice->folder.u8string());
     }
     versionLabel->SetLabelText(heading);

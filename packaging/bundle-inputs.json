@@ -1,0 +1,27 @@
+{
+  "version": "2026.12.1",
+  "archives": {
+    "manager": "out/dist/NesoraFuruVoiceManager-0.1.0-win-x64.zip",
+    "voice-maker": "../NesoraFuruVoiceMaker/out/dist/NesoraFuruVoiceMaker-0.1.0-win-x64.zip",
+    "prosody-maker": "../NesoraFuruProsodyMaker/out/dist/NesoraFuruProsodyMaker-0.1.0-win-x64.zip",
+    "engine": "../NesoraFuru/out/dist/NesoraFuru-Engine-0-4.0.4.0-win-x64.zip",
+    "dictionary": "../NesoraFuru/out/dist/NesoraFuru-Dictionary-open_jtalk_dic_utf_8-1.11-1.0.0.zip"
+  },
+  "characters": [
+    {
+      "folder": "Nesora Furu",
+      "styles": ["default", "New Nesora Furu", "New Nesora Furu2", "v2026"],
+      "documents": ["README.md", "resources/LICENSE"]
+    },
+    {
+      "folder": "Nesora Shion",
+      "styles": ["default"],
+      "documents": ["README.txt"]
+    },
+    {
+      "folder": "NesoraYura",
+      "styles": ["default"],
+      "documents": ["README.md"]
+    }
+  ]
+}

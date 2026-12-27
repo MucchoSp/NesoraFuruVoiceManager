@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "id": "nesora-furu",
+  "version": "2026.12.1",
+  "platform": "win-x64",
+  "packages": [
+    {
+      "id": "manager",
+      "version": "0.1.0",
+      "archive": "NesoraFuruVoiceManager-0.1.0-win-x64.zip",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "id": "voice-maker",
+      "version": "0.1.0",
+      "archive": "NesoraFuruVoiceMaker-0.1.0-win-x64.zip",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    {
+      "id": "prosody-maker",
+      "version": "0.1.0",
+      "archive": "NesoraFuruProsodyMaker-0.1.0-win-x64.zip",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    {
+      "id": "engine",
+      "version": "0-4.0.4.0",
+      "archive": "NesoraFuru-Engine-0-4.0.4.0-win-x64.zip",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    {
+      "id": "dictionary",
+      "version": "1.0.0",
+      "dictionaryId": "open_jtalk_dic_utf_8-1.11",
+      "archive": "NesoraFuru-Dictionary-open_jtalk_dic_utf_8-1.11-1.0.0.zip",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+    }
+  ]
+}

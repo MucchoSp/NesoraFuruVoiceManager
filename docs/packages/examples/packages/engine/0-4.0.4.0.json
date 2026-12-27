@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "id": "engine",
+  "version": "0-4.0.4.0",
+  "platform": "win-x64",
+  "requires": {},
+  "files": [
+    {
+      "path": "licenses/engine/0-4.0.4.0/LICENSE.txt",
+      "size": 1086,
+      "sha256": "15b9320d463a38bb04a4fec158cad871974d9b142779add4f0eb4c9492a6e9fa"
+    },
+    {
+      "path": "nesora/0-4.0.4.0/NesoraFuruLib.dll",
+      "size": 3959296,
+      "sha256": "83a9bc046fea5cc7e1cb460c4dbf8860917f11f3bfcc3d811d80f078ee379dec"
+    },
+    {
+      "path": "nesora/0-4.0.4.0/manifest.json",
+      "size": 238,
+      "sha256": "54636a88094ab40d1b82518beb2243ded1cc1af3ece644a63fcbcdb547543132"
+    }
+  ]
+}

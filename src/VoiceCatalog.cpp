@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <map>
 #include <nlohmann/json.hpp>
 
 namespace fs = std::filesystem;
@@ -23,8 +24,12 @@ void AddVoice(VoiceCatalog& catalog, Character& character, const fs::path& folde
     }
     auto name = Text(data, "name");
     if (name.empty()) name = folder.filename().u8string();
+    auto format = VoiceInfo::Format::Legacy;
+    if (const auto it = data.find("formatVersion"); it != data.end())
+        format = !it->is_number_integer() ? VoiceInfo::Format::Unsupported :
+                 *it == 2 ? VoiceInfo::Format::V2 : *it == 1 ? VoiceInfo::Format::V1 : VoiceInfo::Format::Unsupported;
     character.voices.push_back({folder, legacy ? "" : folder.filename().u8string(),
-                                name, Text(data, "version"), Text(data, "description")});
+                                name, Text(data, "version"), Text(data, "description"), Text(data, "ID"), format, false, Text(data, "styleName")});
 }
 }
 
@@ -67,6 +72,16 @@ VoiceCatalog ReadVoiceCatalog(const fs::path& root)
         if (profile) {
             auto data = nlohmann::json::parse(profile, nullptr, false);
             character.name = Text(data, "name");
+            character.id = Text(data, "ID");
+            character.reading = Text(data, "reading");
+            character.defaultVoiceId = Text(data, "defaultVoiceId");
+            if (!character.defaultVoiceId.empty()) {
+                auto& voices = character.voices;
+                const auto selected = std::find_if(voices.begin(), voices.end(), [&](const auto& item) {
+                    return item.id == character.defaultVoiceId;
+                });
+                if (selected != voices.end()) std::rotate(voices.begin(), selected, selected + 1);
+            }
             character.description = Text(data, "description");
         }
         if (character.name.empty())
@@ -77,5 +92,18 @@ VoiceCatalog ReadVoiceCatalog(const fs::path& root)
     std::sort(catalog.characters.begin(), catalog.characters.end(), [](const auto& a, const auto& b) {
         return a.name == b.name ? a.folder < b.folder : a.name < b.name;
     });
+    std::map<std::string, VoiceInfo*> first;
+    std::map<std::string, Character*> profiles;
+    for (auto& character : catalog.characters) {
+        if (!character.id.empty()) {
+            const auto [it, inserted] = profiles.emplace(character.id, &character);
+            if (!inserted) character.duplicateId = it->second->duplicateId = true;
+        }
+        for (auto& voice : character.voices) {
+            if (voice.id.empty()) continue;
+            const auto [it, inserted] = first.emplace(voice.id, &voice);
+            if (!inserted) voice.duplicateId = it->second->duplicateId = true;
+        }
+    }
     return catalog;
 }
