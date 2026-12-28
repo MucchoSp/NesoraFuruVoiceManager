@@ -21,19 +21,26 @@ static void Write(const fs::path& file, const std::string& contents)
 
 int main()
 {
+    // Leave room for the two generated IDs and image filenames under long Windows temp paths.
     const auto root = fs::temp_directory_path() /
-        ("NesoraCatalog-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        ("NC-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     if (!fs::create_directory(root)) return 1;
     int status = 0;
     try {
         const auto character = root / "voices" / fs::u8path("キャラクター A");
         const auto styles = character / "voices";
-        Write(character / "profile.json", R"({"name":"A","description":"profile"})");
-        Write(styles / "default/voice.json", R"({"name":"same name","version":"v1","formatVersion":1,"ID":"same"})");
+        Write(character / "resources/icon.png", "icon");
+        Write(character / "resources/portrait.jpg", "portrait");
+        Write(character / "profile.json", R"({"name":"A","description":"profile","author":"作者","version":"v2",
+            "profile":{"age":19},"resources":{"icon":"resources/icon.png","character":"resources/portrait.jpg"}})");
+        Write(styles / "default/voice.json", R"({"name":"same name","version":"v1","author":"声の作者",
+            "sampleText":{"text":"こんにちは。","aques":"ア'メ。"},"formatVersion":1,"ID":"same"})");
         const auto soft = styles / fs::u8path("01 小声");
         Write(soft / "voice.json", R"({"name":"same name","description":"soft","ID":"same"})");
         Write(styles / "bad/voice.json", "{");
         Write(character / "resources/voice.json", "{}");
+        Write(root / "voices/old/profile.json",
+              R"({"resources":{"icon":"../キャラクター A/resources/icon.png","character":"missing.png"}})");
         Write(root / "voices/old/voice.json", R"({"name":"B","formatVersion":3})");
         Write(root / "voices/C/profile.json", "null");
         Write(root / "voices/C/voices/default/voice.json", "{}");
@@ -42,6 +49,14 @@ int main()
         auto& first = catalog.characters.at(0);
         Expect(first.name == "A" && first.description == "profile", "character metadata");
         Expect(first.voices.size() == 2 && first.voices.at(0).style == "default", "default first");
+        Expect(first.author == "作者" && first.version == "v2" && first.age == "19" &&
+               first.voices.at(0).author == "声の作者", "profile and voice authors");
+        Expect(fs::equivalent(first.icon, character / "resources/icon.png") &&
+               fs::equivalent(first.portrait, character / "resources/portrait.jpg"), "character artwork");
+        Expect(catalog.characters.at(1).icon.empty() && catalog.characters.at(1).portrait.empty(),
+               "ignore external and missing pictures without hiding the voice");
+        Expect(first.voices.at(0).sampleText == "こんにちは。" && first.voices.at(0).sampleAques == "ア'メ。" &&
+               first.voices.at(1).sampleText.empty(), "optional preview text");
         Expect(first.voices.at(0).version == "v1" && first.voices.at(1).description == "soft", "voice metadata");
         Expect(first.voices[0].format == VoiceInfo::Format::V1 && first.voices[1].format == VoiceInfo::Format::Legacy, "formats");
         Expect(first.voices[0].duplicateId && first.voices[1].duplicateId, "both duplicates");
@@ -215,6 +230,18 @@ int main()
         for (const auto& item : fs::directory_iterator(home))
             Expect(item.path().filename().u8string().find(".copy-") != 0, "copy cleanup");
         Write(src / "voices/alt/voice.json", alt.dump());
+        CharacterStore draft(home, &originalCharacter);
+        draft.profile["author"] = "編集中";
+        draft.profile["defaultVoiceId"] = parse(src / "voices/default/voice.json").at("ID");
+        draft.images["icon"] = root / "icon.png";
+        const auto separate = draft.DuplicateCharacter("別名保存");
+        const auto separateProfile = parse(separate / "profile.json");
+        Expect(separateProfile.at("author") == "編集中" &&
+               separateProfile.at("defaultVoiceId") == parse(separate / "voices/default/voice.json").at("ID") &&
+               fs::exists(separate / fs::u8path(separateProfile.at("resources").at("icon").get<std::string>())) &&
+               parse(src / "profile.json") == originalProfile, "save copy retains edits and leaves original intact");
+        for (const auto& item : ReadVoiceCatalog(home).characters)
+            if (item.folder == separate) CharacterStore(home, &item).RemoveCharacter();
         const auto last = from.RemoveCharacter();
         Expect(ReadVoiceCatalog(home).characters.empty() && fs::exists(last / "LICENSE"), "archive last character");
     } catch (const std::exception& e) {

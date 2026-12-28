@@ -117,6 +117,25 @@ void CheckRelative(const std::string& value)
     for (const auto& part : path)
         if (part == "..") throw std::runtime_error("画像に上位フォルダーは指定できません。");
 }
+
+void ApplyImages(Json& result, const std::map<std::string, fs::path>& images,
+                 const fs::path& dest, const std::string& token, std::vector<fs::path>& copied)
+{
+    auto& resources = result.at("resources");
+    for (const auto& [key, source] : images) {
+        if (key != "icon" && key != "character") throw std::runtime_error("不明な画像です。");
+        if (source.empty()) { resources.erase(key); continue; }
+        auto dir = dest / "resources";
+        fs::create_directories(dir);
+        if (fs::canonical(dir).parent_path() != fs::canonical(dest))
+            throw std::runtime_error("外部の画像フォルダーには保存できません。");
+        auto relative = fs::path("resources") / (key + "-" + token + source.extension().u8string());
+        fs::copy_file(source, dest / relative);
+        copied.push_back(dest / relative);
+        resources[key] = relative.generic_u8string();
+    }
+    for (auto* key : {"icon", "character"}) CheckRelative(resources.value(key, ""));
+}
 }
 
 CharacterStore::CharacterStore(const Path& root, const Character* existing)
@@ -202,23 +221,10 @@ CharacterStore::Path CharacterStore::Save() const
         if (creating) {
             WriteStyle(dest / "voices/default", result, initialVoiceId, "通常", nullptr);
         }
-        auto& resources = result.at("resources");
-        for (const auto& [key, source] : images) {
-            if (key != "icon" && key != "character") throw std::runtime_error("不明な画像です。");
-            if (source.empty()) { resources.erase(key); continue; }
-            auto dir = dest / "resources";
-            fs::create_directories(dir);
-            if (fs::canonical(dir).parent_path() != fs::canonical(dest))
-                throw std::runtime_error("外部の画像フォルダーには保存できません。");
-            auto relative = Path("resources") / (key + "-" + token + source.extension().u8string());
-            fs::copy_file(source, dest / relative);
-            copied.push_back(dest / relative);
-            resources[key] = relative.generic_u8string();
-        }
-        for (auto* key : {"icon", "character"}) CheckRelative(resources.value(key, ""));
+        ApplyImages(result, images, dest, token, copied);
         Write(temp, result);
         if (!creating && (hadProfile != fs::exists(target) || (hadProfile && Read(target) != original)))
-            throw std::runtime_error("編集中にプロフィールが変更されました。一覧を再読み込みしてください。");
+            throw ProfileConflict();
         fs::rename(temp, target);
         if (creating) fs::rename(dest, folder);
     } catch (...) {
@@ -294,7 +300,8 @@ CharacterStore::Path CharacterStore::DuplicateCharacter(const std::string& name)
         if (count != character.voices.size())
             throw std::runtime_error("読み込めない話し方があります。声ファイルを確認してください。");
 
-        // The catalog puts the configured default first, including the legacy fallback.
+        // An edited profile can select a different default than the on-disk profile.
+        const auto selected = profile.value("defaultVoiceId", "");
         for (const auto& source : character.voices) {
             const auto dir = source.style.empty() ? temp : temp / "voices" / source.folder.filename();
             const auto file = dir / "voice.json";
@@ -303,9 +310,13 @@ CharacterStore::Path CharacterStore::DuplicateCharacter(const std::string& name)
             voice["ID"] = voiceId;
             if (voice.value("name", "").empty() || source.name == character.name) voice["name"] = name;
             if (source.styleName.empty()) voice["styleName"] = source.Label();
-            if (source.folder == character.voices.front().folder) result["defaultVoiceId"] = voiceId;
+            if (source.folder == character.voices.front().folder ||
+                (!selected.empty() && selected == source.id && source.CanBeDefault()))
+                result["defaultVoiceId"] = voiceId;
             Write(file, voice);
         }
+        std::vector<Path> copied;
+        ApplyImages(result, images, temp, newId, copied);
         Write(temp / "profile.json", result);
         CheckedSelection();
         fs::rename(temp, destination);

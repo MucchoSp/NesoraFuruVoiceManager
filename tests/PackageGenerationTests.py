@@ -23,8 +23,8 @@ class PackagingTests(unittest.TestCase):
 
     def package(self, config="Release", expected=True):
         result = subprocess.run(
-            [sys.executable, "-I", "-X", "utf8", ENGINE / "tools/nesora_package.py",
-             "--output", self.output, "--source", ENGINE, "--id", "dictionary",
+            [sys.executable, "-I", "-X", "utf8", SHARED / "tools/nesora_package.py",
+             "--output", self.output, "--source", SHARED, "--id", "dictionary",
              "--version", "1.0.0", "--dictionary-dir", self.data, "--config", config],
             capture_output=True, timeout=30)
         self.assertEqual(result.returncode == 0, expected, result.stderr)
@@ -63,8 +63,6 @@ class PackagingTests(unittest.TestCase):
         self.assertTrue(archive.is_dir())
 
 
-ENGINE = Path(__file__).resolve().parents[2] / "NesoraFuru"
+SHARED = Path(__file__).resolve().parents[1] / "shared"
 if __name__ == "__main__":
-    if len(sys.argv) == 2:
-        ENGINE = Path(sys.argv.pop()).resolve()
     unittest.main()

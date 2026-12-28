@@ -13,7 +13,8 @@ struct VoiceInfo {
     std::string id;
     enum class Format { Legacy, V1, V2, Unsupported } format;
     bool duplicateId = false;
-    std::string styleName;
+    std::string styleName, author;
+    std::string sampleText, sampleAques;
 
     std::string Label() const {
         if (!styleName.empty()) return styleName;
@@ -31,6 +32,8 @@ struct Character {
     std::string description;
     std::vector<VoiceInfo> voices;
     std::string id, reading, defaultVoiceId;
+    std::string author, version, age, parentName, copyright;
+    std::filesystem::path icon, portrait;
     bool duplicateId = false;
 };
 

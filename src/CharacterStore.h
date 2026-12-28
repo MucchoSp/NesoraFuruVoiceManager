@@ -1,6 +1,7 @@
 #pragma once
 #include "VoiceCatalog.h"
 #include <map>
+#include <stdexcept>
 #include <nlohmann/json.hpp>
 
 class CharacterStore {
@@ -10,6 +11,9 @@ public:
     CharacterStore(const Path& root, const Character* existing);
     Json profile;
     std::map<std::string, Path> images;
+    struct ProfileConflict : std::runtime_error {
+        ProfileConflict() : std::runtime_error("編集中にプロフィールが変更されました。") {}
+    };
     Path Save() const;
     Path DuplicateCharacter(const std::string& name) const;
     Path RemoveCharacter() const;

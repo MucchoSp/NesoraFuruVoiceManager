@@ -46,14 +46,14 @@
 
 ## 声（voice.json）
 
-配布時は上表の形式番号、`ID`、`name`、`styleName`、`version`、および合成用の `f0`、`fricative`、`formants`、`consonants` を含めます。本体ソースの NesoraFuru.json と NesoraYura.json が完全な例です。
+配布時は上表の形式番号、`ID`、`name`、`styleName`、`version`、および合成用の `f0`、`fricative`、`formants`、`consonants` を含めます。配布用のひな形はボイスマネージャーの resources/templates/NesoraFuru.json にあります。音声合成ライブラリのサンプルは、アプリで使用する表示名・試聴文・推奨本体などの管理項目を省いています。
 
 | キー | 値と扱い |
 | --- | --- |
 | `name`, `styleName` | 声の名前と話し方の表示名。表示名がないときはフォルダー名を利用。制作器では default は「通常」 |
 | `author`, `copyright`, `description` | 作者、著作権表記、声の説明 |
 | `parentVoiceId`, `parentVoiceName` | 派生元の声。別フォルダーへの新規保存では元の ID を記録 |
-| `engine.recommendedVersion`, `engine.minimumVersion` | 推奨本体と最低対応本体。例は 0-4.0.4.0。制作器は最低版を満たす対応 DLL から推奨版を優先し、なければ新しい順に試す |
+| `engine.recommendedVersion`, `engine.minimumVersion` | 推奨本体と最低対応本体。例は 0-4.0.4.0。制作器は最低版を満たす対応 DLL から声の推奨版、マネージャーの既定版、残りの新しい版の順に試す |
 | `sampleText.text`, `sampleText.aques` | 通常文と AquesTalk 記法の試聴文。どちらも任意 |
 | `f0`, `matchVoiceF0`, `intonationScale` | 基本周波数（Hz）、平均音程を声に合わせるか（既定 false）、抑揚倍率（既定 1） |
 | `fricative`, `fricativeResponse` | 摩擦音の強さと任意のフィルター設定。lowPass と highPass の各設定は hz と q |
@@ -87,4 +87,4 @@
 | pitch | 11 | 基準音程（Hz）、高低・下降・文末補正（半音）、時間による下降量（半音/秒）など |
 | microprosody | 41 | 強さ、減衰・先行時間（ms）、子音による補正 onsetSt と局所補正 localSt（半音） |
 
-声の隣にファイルがない場合や項目を省略した場合は本体の初期値を使います。未知のパラメーターは読み込みエラーです。全106項目のキーと初期値は本体の prosody.json と韻律制作器の data/defaults.json にあります。配布時には韻律制作器の「全パラメーターを展開して保存」で現在の値を明示できます。
+制作器が声と同じフォルダーの韻律を選んで本体へ渡します。ファイルがない場合や項目を省略した場合は本体の初期値を使います。本体 0-4.0.6.0 以降の DLL は隣接ファイルを自動で読み込みません。未知のパラメーターは読み込みエラーです。全106項目のキーと初期値は本体の prosody.json と韻律制作器の data/defaults.json にあります。配布時には韻律制作器の「全パラメーターを展開して保存」で現在の値を明示できます。

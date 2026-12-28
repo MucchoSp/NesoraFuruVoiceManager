@@ -1,0 +1,4 @@
+NESORA_APP_ICON ICON "manager.ico"
+
+// Compile all icons together so their resource IDs are unique.
+#include "wx/msw/wx.rc"

@@ -7,6 +7,7 @@ class NesoraVoiceManager : public wxApp
 {
 public:
     bool OnInit() override;
+    int OnRun() override;
 };
 
 class NesoraVoiceManagerFrame : public wxFrame
@@ -19,21 +20,26 @@ private:
     void EditCharacter(bool create);
     void DuplicateCharacter();
     void DeleteCharacter();
-    void ReloadSelection(const std::filesystem::path& character, const std::filesystem::path& style = {});
+    bool ReloadSelection(const std::filesystem::path& character, const std::filesystem::path& style = {});
     void AddStyle(bool duplicate);
     void DeleteStyle();
-    void LoadFolder(const wxString& folder);
+    bool LoadFolder(const wxString& folder);
+    int SelectedIndex() const;
+    void FilterCharacters();
     void ShowCharacter();
     void ShowSelection();
     const VoiceInfo* SelectedVoice() const;
     void OpenEditor(bool prosody);
 
     VoiceCatalog catalog;
-    wxStaticText *folderLabel, *versionLabel, *voicePath;
-    wxListBox *characterList, *voiceList;
+    wxStaticText *folderLabel, *characterCount;
+    class CharacterList* characterList;
+    class CharacterProfile* profile;
+    class ManagerPreview* preview;
+    class wxSearchCtrl* search;
+    wxListBox* voiceList;
     wxButton *editButton, *voiceButton, *prosodyButton;
     wxButton *copyCharacter, *deleteCharacter;
     wxButton *newStyle, *copyStyle, *deleteStyle;
-    wxTextCtrl* description;
     wxString currentFolder, voiceMaker, prosodyMaker;
 };

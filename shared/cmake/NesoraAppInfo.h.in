@@ -1,0 +1,8 @@
+#pragma once
+
+namespace nesora::app {
+inline constexpr auto name = "@description@";
+inline constexpr auto version = "@display_version@";
+inline constexpr auto repository = "https://github.com/MucchoSp/@repository@";
+inline constexpr auto homepage = "@NESORA_HOMEPAGE@";
+}

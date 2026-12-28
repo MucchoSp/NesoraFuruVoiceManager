@@ -14,6 +14,25 @@ std::string Text(const nlohmann::json& object, const char* key)
     return it != object.end() && it->is_string() ? it->get<std::string>() : std::string{};
 }
 
+// Only resolve regular files inside this character, including after link resolution.
+fs::path Artwork(const fs::path& folder, const std::string& value)
+{
+    if (value.empty() || value.find(':') != std::string::npos || value.find('\0') != std::string::npos)
+        return {};
+    const auto path = fs::u8path(value);
+    if (path.has_root_path()) return {};
+    for (const auto& part : path)
+        if (part == "..") return {};
+    std::error_code ec;
+    const auto base = fs::canonical(folder, ec);
+    if (ec) return {};
+    const auto file = fs::canonical(folder / path, ec);
+    if (ec || !fs::is_regular_file(file, ec)) return {};
+    const auto relative = file.lexically_relative(base);
+    if (relative.empty() || *relative.begin() == "..") return {};
+    return file;
+}
+
 void AddVoice(VoiceCatalog& catalog, Character& character, const fs::path& folder, bool legacy)
 {
     std::ifstream file(folder / "voice.json", std::ios::binary);
@@ -28,8 +47,12 @@ void AddVoice(VoiceCatalog& catalog, Character& character, const fs::path& folde
     if (const auto it = data.find("formatVersion"); it != data.end())
         format = !it->is_number_integer() ? VoiceInfo::Format::Unsupported :
                  *it == 2 ? VoiceInfo::Format::V2 : *it == 1 ? VoiceInfo::Format::V1 : VoiceInfo::Format::Unsupported;
+    const auto sample = data.find("sampleText");
     character.voices.push_back({folder, legacy ? "" : folder.filename().u8string(),
-                                name, Text(data, "version"), Text(data, "description"), Text(data, "ID"), format, false, Text(data, "styleName")});
+                                name, Text(data, "version"), Text(data, "description"), Text(data, "ID"), format, false,
+                                Text(data, "styleName"), Text(data, "author"),
+                                sample == data.end() ? "" : Text(*sample, "text"),
+                                sample == data.end() ? "" : Text(*sample, "aques")});
 }
 }
 
@@ -83,6 +106,18 @@ VoiceCatalog ReadVoiceCatalog(const fs::path& root)
                 if (selected != voices.end()) std::rotate(voices.begin(), selected, selected + 1);
             }
             character.description = Text(data, "description");
+            character.author = Text(data, "author");
+            character.version = Text(data, "version");
+            character.copyright = Text(data, "copyright");
+            character.parentName = Text(data, "parentCharacterName");
+            if (auto details = data.find("profile"); details != data.end()) {
+                const auto age = details->find("age");
+                if (age != details->end() && age->is_number_integer()) character.age = age->dump();
+            }
+            if (auto images = data.find("resources"); images != data.end()) {
+                character.icon = Artwork(character.folder, Text(*images, "icon"));
+                character.portrait = Artwork(character.folder, Text(*images, "character"));
+            }
         }
         if (character.name.empty())
             character.name = character.voices.front().style.empty() ?

@@ -1,10 +1,9 @@
 #include "InstallationLocation.h"
+#include <NesoraUserDirectory.h>
 
 #include <filesystem>
 #include <wx/file.h>
-#include <wx/filename.h>
 #include <wx/stdpaths.h>
-#include <wx/utils.h>
 
 namespace fs = std::filesystem;
 
@@ -29,37 +28,14 @@ bool SaveInstallationRoot(const wxString& root)
     if (root.empty() || root.Contains(wxS("\r")) || root.Contains(wxS("\n")))
         return false;
 
-    wxString config;
-    auto vendor = wxS("Nesora");
-#ifdef __WXMSW__
-    wxGetEnv(wxS("LOCALAPPDATA"), &config);
-#elif defined(__WXOSX__)
-    const wxString home = wxFileName::GetHomeDir();
-    if (home.empty())
-        return false;
-    config = home + wxS("/Library/Application Support");
-#else
-    vendor = wxS("nesora");
-    if (!wxGetEnv(wxS("XDG_CONFIG_HOME"), &config) || !config.StartsWith(wxS("/")))
-    {
-        const wxString home = wxFileName::GetHomeDir();
-        if (home.empty())
-            return false;
-        config = home + wxS("/.config");
-    }
-#endif
-    if (config.empty() || !wxFileName::DirName(config).IsAbsolute())
-        return false;
-
-    wxFileName location(config, wxS("location.txt"));
-    location.AppendDir(vendor);
-    location.AppendDir(wxS("NesoraFuru"));
+    const auto config = nesora::UserDirectory();
+    if (config.empty()) return false;
     std::error_code error;
-    fs::create_directories(fs::u8path(location.GetPath().utf8_string()), error);
+    fs::create_directories(config, error);
     if (error)
         return false;
 
     const auto contents = "1\n" + root.utf8_string() + "\n";
-    wxTempFile output(location.GetFullPath());
+    wxTempFile output(wxString::FromUTF8((config / "location.txt").u8string()));
     return output.IsOpened() && output.Write(contents.data(), contents.size()) && output.Commit();
 }
