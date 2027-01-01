@@ -132,7 +132,12 @@ void NesoraVoiceManagerFrame::EditCharacter(bool create)
             }
         }
         if (ids.empty()) choice->Append(wxS("選択できる声がありません"));
-        choice->SetSelection(0);
+        // The list can predate a default change made in another manager.
+        const auto currentDefault = info.value("defaultVoiceId", "");
+        const auto match = std::find(ids.begin(), ids.end(), currentDefault);
+        if (existing && currentDefault != existing->defaultVoiceId && !currentDefault.empty() && match == ids.end())
+            throw std::runtime_error("既定の話し方が変わりました。一覧を再読み込みしてください。");
+        choice->SetSelection(match == ids.end() ? 0 : static_cast<int>(match - ids.begin()));
         choice->Enable(ids.size() > 1);
         grid->Add(choice, 0, wxEXPAND);
         field(wxS("キャラクター ID"), info.value("ID", ""), wxTE_READONLY);
@@ -181,6 +186,16 @@ void NesoraVoiceManagerFrame::EditCharacter(bool create)
         asset(wxS("アイコン"), "icon");
         asset(wxS("立ち絵"), "character");
 
+        section(wxS("利用規約"), wxS("全項目が任意です。共通の規約ファイルは profile.json と同じ場所に置いてください。\n話し方ごとの個別規約は声制作器で設定できます。"));
+        nesora::license::CheckTypes(info);
+        const auto license = nesora::license::Read(info);
+        auto* licenseName = field(wxS("規約名"), license.name);
+        auto* licenseVersion = field(wxS("規約のバージョン"), license.version);
+        auto* licenseFile = field(wxS("規約ファイル名"), license.file);
+        auto* licenseUrl = field(wxS("規約の URL"), license.url);
+        licenseFile->SetHint("TERMS-OF-USE.txt");
+        licenseUrl->SetHint("https://");
+
         auto* buttons = dialog.CreateStdDialogButtonSizer(wxOK | wxCANCEL);
         dialog.FindWindow(wxID_OK)->SetLabel(create ? wxS("作成") : wxS("保存"));
         dialog.FindWindow(wxID_CANCEL)->SetLabel(wxS("キャンセル"));
@@ -200,6 +215,10 @@ void NesoraVoiceManagerFrame::EditCharacter(bool create)
                 info["author"] = text(author);
                 info["version"] = text(version);
                 info["copyright"] = text(copyright);
+                nesora::license::Set(info, "name", text(licenseName));
+                nesora::license::Set(info, "version", text(licenseVersion));
+                nesora::license::Set(info, "file", text(licenseFile));
+                nesora::license::Set(info, "url", text(licenseUrl));
                 info["description"] = summary->GetValue().utf8_string();
                 if (!ids.empty()) info["defaultVoiceId"] = ids.at(choice->GetSelection());
                 auto optional = [&](Json& object, const char* key, wxTextCtrl* input) {

@@ -13,6 +13,11 @@ import sys
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+# The distribution commands run with Python -I (no implicit script directory).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nesora_notices as notices
+import nesora_privacy as privacy
+
 DICTIONARY_ID = "open_jtalk_dic_utf_8-1.11"
 DICTIONARY_FILES = ("char.bin", "COPYING", "left-id.def", "matrix.bin", "pos-id.def",
                     "rewrite.def", "right-id.def", "sys.dic", "unk.dic")
@@ -81,6 +86,13 @@ def engine_manifest(binary, expected):
             "library": "NesoraFuruLib.dll"}
 
 
+def archive_name(kind, version, dictionary_id=DICTIONARY_ID):
+    if kind == "dictionary":
+        return f"NesoraFuru-Dictionary-{dictionary_id}-{version}.zip"
+    name = "NesoraFuru-Engine" if kind == "engine" else APPS[kind][0]
+    return f"{name}-{version}-win-x64.zip"
+
+
 def collect(args):
     """Use explicit inputs only. Never walk the user's installation or build tree."""
     kind, root, version = args.id, args.source, args.version
@@ -97,7 +109,6 @@ def collect(args):
         info["dictionaryId"] = DICTIONARY_ID
         for name in DICTIONARY_FILES:
             files[f"dictionaries/{DICTIONARY_ID}/{name}"] = directory / name
-        archive = f"NesoraFuru-Dictionary-{DICTIONARY_ID}-{version}.zip"
     else:
         if not args.binary:
             raise ValueError("Missing CMake target file")
@@ -110,11 +121,9 @@ def collect(args):
             files[f"nesora/{version}/manifest.json"] = encode(meta)
             files[f"licenses/{slot}/OpenJTalk/COPYING"] = root / "lib/open_jtalk/src/COPYING"
             files[f"licenses/{slot}/MeCab/COPYING"] = root / "lib/open_jtalk/src/mecab/COPYING"
-            archive = f"NesoraFuru-Engine-{version}-win-x64.zip"
         else:
             slot = kind
-            name, target = APPS[kind]
-            archive = f"{name}-{version}-win-x64.zip"
+            target = APPS[kind][1]
             files[target] = args.binary
             if not args.wx:
                 raise ValueError("Set WX_SOURCE to the wxWidgets source tree for license notices")
@@ -122,7 +131,6 @@ def collect(args):
                 files[f"licenses/{slot}/wxWidgets/{notice}"] = args.wx / notice
             if kind == "manager":
                 files["README.txt"] = root / "packaging/README.txt"
-                files["docs/file-formats.md"] = root / "docs/file-formats.md"
             else:
                 info["requires"] = {"preview": PREVIEW}
             if kind == "voice-maker":
@@ -146,9 +154,10 @@ def collect(args):
                 raise ValueError("Set --json-license for the prosody maker")
             notice = args.json_license
         files[f"licenses/{slot}/nlohmann-json/LICENSE.MIT"] = notice
+    notices.add(files, args, slot, version)
     if len({name.casefold() for name in files}) != len(files):
         raise ValueError("Conflicting archive paths")
-    return info, files, f"packages/{slot}.json", archive
+    return info, files, f"packages/{slot}.json", archive_name(kind, version)
 
 
 def write_entry(archive, name, stream):
@@ -194,6 +203,8 @@ def build(args):
             write_entry(archive, record, io.BytesIO(metadata.read_bytes()))
 
         with ZipFile(archive_path) as archive:
+            notices.verify(archive, info["id"], record[len("packages/"):-len(".json")], info["version"])
+            privacy.check_package(archive)
             if sorted(archive.namelist()) != sorted([*inputs, record]) or archive.read(record) != metadata.read_bytes():
                 raise ValueError("Package entry list or metadata mismatch")
             for item in info["files"]:

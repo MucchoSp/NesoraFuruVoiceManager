@@ -2,7 +2,6 @@
 #include <NesoraUserDirectory.h>
 
 #include <filesystem>
-#include <wx/file.h>
 #include <wx/stdpaths.h>
 
 namespace fs = std::filesystem;
@@ -30,12 +29,6 @@ bool SaveInstallationRoot(const wxString& root)
 
     const auto config = nesora::UserDirectory();
     if (config.empty()) return false;
-    std::error_code error;
-    fs::create_directories(config, error);
-    if (error)
-        return false;
-
     const auto contents = "1\n" + root.utf8_string() + "\n";
-    wxTempFile output(wxString::FromUTF8((config / "location.txt").u8string()));
-    return output.IsOpened() && output.Write(contents.data(), contents.size()) && output.Commit();
+    return nesora::SaveUserFile(config / "location.txt", contents);
 }

@@ -1,6 +1,7 @@
 #include "CharacterStore.h"
 #include "Templates.h"
 #include <NesoraVoiceFormat.h>
+#include <NesoraDirectoryLock.h>
 #include <algorithm>
 #include <fstream>
 #include <regex>
@@ -8,6 +9,7 @@
 namespace fs = std::filesystem;
 namespace {
 using Json = CharacterStore::Json;
+constexpr auto busy = "ほかの画面で同じキャラクターを処理中です。少し待ってからもう一度操作してください。";
 
 std::string Read(const fs::path& path)
 {
@@ -38,6 +40,8 @@ Json DerivedVoice(const fs::path& file, const VoiceInfo& source)
     return voice;
 }
 
+void CheckChild(const fs::path& child);
+
 // Both character creation and adding a new style use the same embedded defaults.
 void WriteStyle(const fs::path& directory, const Json& profile, const std::string& voiceId,
                 const std::string& label, const VoiceInfo* source)
@@ -67,6 +71,17 @@ void WriteStyle(const fs::path& directory, const Json& profile, const std::strin
     voice["ID"] = voiceId;
     voice["styleName"] = label;
     fs::create_directories(directory);
+    if (source) {
+        const auto license = nesora::license::Read(voice);
+        if (!license.file.empty()) {
+            nesora::license::Validate(license);
+            const auto file = source->folder / fs::u8path(license.file);
+            if (fs::exists(file)) {
+                CheckChild(file);
+                fs::copy_file(file, directory / file.filename());
+            }
+        }
+    }
     Write(directory / "voice.json", voice);
     Write(directory / "prosody.json", rules);
 }
@@ -186,7 +201,16 @@ CharacterStore::CharacterStore(const Path& root, const Character* existing)
 
 CharacterStore::Path CharacterStore::Save() const
 {
-    Json result = profile;
+    if (creating) fs::create_directories(folder.parent_path());
+    const nesora::DirectoryLock lock(creating ? folder.parent_path() : folder, busy);
+    return SaveLocked(profile);
+}
+
+// RemoveStyle holds the same lock through the default change and any rollback.
+CharacterStore::Path CharacterStore::SaveLocked(Json result) const
+{
+    nesora::license::CheckTypes(result);
+    nesora::license::Validate(nesora::license::Read(result));
     if (result.value("name", "").empty()) throw std::runtime_error("キャラクター名を入力してください。");
     if (result.value("ID", "") != id || result.value("formatVersion", 0) != 1)
         throw std::runtime_error("ID または形式の変更はできません。");
@@ -200,17 +224,7 @@ CharacterStore::Path CharacterStore::Save() const
     const auto selected = result.value("defaultVoiceId", "");
     if (creating) {
         if (selected != initialVoiceId) throw std::runtime_error("初期の声の ID が不正です。");
-        fs::create_directories(folder.parent_path());
-    } else if (!selected.empty()) {
-        auto catalog = ReadVoiceCatalog(folder.parent_path().parent_path());
-        bool valid = false;
-        for (const auto& item : catalog.characters)
-            if (item.folder == folder)
-                for (const auto& voice : item.voices)
-                    if (!voice.duplicateId && voice.id == selected && voice.format != VoiceInfo::Format::Unsupported)
-                        valid = true;
-        if (!valid) throw std::runtime_error("既定の話し方を確認できません。一覧を再読み込みしてください。");
-    }
+    } else CheckProfile();
     const auto token = nesora::NewVoiceId();
     const auto dest = creating ? folder.parent_path() / (".new-" + token) : folder;
     const auto temp = dest / ("profile-" + token + ".tmp");
@@ -223,8 +237,13 @@ CharacterStore::Path CharacterStore::Save() const
         }
         ApplyImages(result, images, dest, token, copied);
         Write(temp, result);
-        if (!creating && (hadProfile != fs::exists(target) || (hadProfile && Read(target) != original)))
-            throw ProfileConflict();
+        if (!creating) {
+            const auto current = CurrentCharacter();
+            if (!selected.empty() && std::none_of(current.voices.begin(), current.voices.end(),
+                    [&](const auto& voice) { return voice.id == selected && voice.CanBeDefault(); }))
+                throw std::runtime_error("既定の話し方を確認できません。一覧を再読み込みしてください。");
+            CheckProfile();
+        }
         fs::rename(temp, target);
         if (creating) fs::rename(dest, folder);
     } catch (...) {
@@ -239,7 +258,7 @@ CharacterStore::Path CharacterStore::Save() const
     return folder;
 }
 
-Character CharacterStore::CurrentCharacter() const
+void CharacterStore::CheckProfile() const
 {
     if (creating) throw std::runtime_error("先にキャラクターを保存してください。");
     CheckChild(folder.parent_path());
@@ -248,10 +267,19 @@ Character CharacterStore::CurrentCharacter() const
     const auto config = folder / "profile.json";
     if (fs::exists(config)) CheckChild(config);
     if (hadProfile != fs::exists(config) || (hadProfile && Read(config) != original))
-        throw std::runtime_error("プロフィールが変更されました。一覧を再読み込みしてください。");
+        throw ProfileConflict();
+}
+
+Character CharacterStore::CurrentCharacter() const
+{
+    CheckProfile();
     auto catalog = ReadVoiceCatalog(folder.parent_path().parent_path());
-    for (auto& character : catalog.characters)
-        if (character.folder == folder) return std::move(character);
+    for (auto& character : catalog.characters) {
+        if (character.folder != folder) continue;
+        if (character.id != selection.id)
+            throw std::runtime_error("キャラクターの ID が変わりました。一覧を再読み込みしてください。");
+        return std::move(character);
+    }
     throw std::runtime_error("キャラクターが見つかりません。一覧を再読み込みしてください。");
 }
 
@@ -271,6 +299,7 @@ Character CharacterStore::CheckedSelection() const
 
 CharacterStore::Path CharacterStore::DuplicateCharacter(const std::string& name) const
 {
+    const nesora::DirectoryLock lock(folder, busy);
     const auto character = CheckedSelection();
     if (name.find_first_not_of(" \t\r\n") == std::string::npos)
         throw std::runtime_error("新しいキャラクターの名前を入力してください。");
@@ -330,6 +359,7 @@ CharacterStore::Path CharacterStore::DuplicateCharacter(const std::string& name)
 
 CharacterStore::Path CharacterStore::RemoveCharacter() const
 {
+    const nesora::DirectoryLock lock(folder, busy);
     const auto character = CheckedSelection();
     const auto root = folder.parent_path().parent_path();
     const auto trash = root / ".deleted-characters";
@@ -344,6 +374,7 @@ CharacterStore::Path CharacterStore::RemoveCharacter() const
             {"originalFolder", folder.lexically_relative(root).generic_u8string()}
         });
         // A single rename keeps the profile, voices, assets and custom files together.
+        CheckedSelection();
         fs::rename(folder, backup);
     } catch (...) {
         std::error_code ec;
@@ -356,12 +387,16 @@ CharacterStore::Path CharacterStore::RemoveCharacter() const
 
 CharacterStore::Path CharacterStore::AddStyle(const std::string& label, const VoiceInfo* source) const
 {
-    const auto character = CurrentCharacter();
+    const nesora::DirectoryLock lock(folder, busy);
     if (label.find_first_not_of(" \t\r\n") == std::string::npos)
         throw std::runtime_error("話し方の名前を入力してください。");
-    for (const auto& voice : character.voices)
-        if (voice.Label() == label) throw std::runtime_error("同じ名前の話し方があります。別の名前を入力してください。");
-    const auto* originalVoice = source ? &FindStyle(character, *source) : nullptr;
+    const auto validate = [&](const Character& character) {
+        for (const auto& voice : character.voices)
+            if (voice.Label() == label) throw std::runtime_error("同じ名前の話し方があります。別の名前を入力してください。");
+        return source ? &FindStyle(character, *source) : nullptr;
+    };
+    const auto character = CurrentCharacter();
+    const auto* originalVoice = validate(character);
     const auto voiceId = nesora::NewVoiceId();
     // Keep unfinished files outside the catalog. Never use display text as a path.
     const auto temp = folder / (".new-" + voiceId);
@@ -372,6 +407,7 @@ CharacterStore::Path CharacterStore::AddStyle(const std::string& label, const Vo
         throw std::runtime_error("新しい話し方のフォルダーを作成できません。");
     try {
         WriteStyle(temp, profile, voiceId, label, originalVoice);
+        validate(CurrentCharacter());
         fs::rename(temp, destination);
     } catch (...) {
         std::error_code ec;
@@ -383,20 +419,25 @@ CharacterStore::Path CharacterStore::AddStyle(const std::string& label, const Vo
 
 CharacterStore::Path CharacterStore::RemoveStyle(const VoiceInfo& selected, const std::string& replacementId)
 {
+    const nesora::DirectoryLock lock(folder, busy);
     const auto character = CurrentCharacter();
     const auto& voice = FindStyle(character, selected);
-    if (character.voices.size() <= 1)
-        throw std::runtime_error("最後の話し方は削除できません。先に別の話し方を作成してください。");
     const bool changeDefault = !voice.id.empty() && voice.id == character.defaultVoiceId;
-    if (changeDefault) {
-        const auto valid = [&](const VoiceInfo& other) {
-            return other.folder != voice.folder && other.CanBeDefault() && other.id == replacementId;
-        };
-        if (!std::any_of(character.voices.begin(), character.voices.end(), valid))
-            throw std::runtime_error("新しい既定の話し方を選択してください。");
-    } else if (!replacementId.empty()) {
+    if (!changeDefault && !replacementId.empty())
         throw std::runtime_error("既定の話し方が変わりました。一覧を再読み込みしてください。");
-    }
+    const auto validateRemoval = [&](const Character& current) {
+        if (current.defaultVoiceId != character.defaultVoiceId) throw ProfileConflict();
+        if (current.voices.size() <= 1)
+            throw std::runtime_error("最後の話し方は削除できません。先に別の話し方を作成してください。");
+        const auto& nextDefault = changeDefault ? replacementId : current.defaultVoiceId;
+        if (!changeDefault && nextDefault.empty()) return;
+        const auto valid = [&](const VoiceInfo& other) {
+            return other.folder != voice.folder && other.CanBeDefault() && other.id == nextDefault;
+        };
+        if (std::none_of(current.voices.begin(), current.voices.end(), valid))
+            throw std::runtime_error("削除後の既定の話し方を確認できません。一覧を再読み込みしてください。");
+    };
+    validateRemoval(character);
 
     // Reversible removal. A legacy voice shares its folder with profile.json and other styles.
     const auto trash = folder.parent_path().parent_path() / ".deleted-styles";
@@ -413,6 +454,9 @@ CharacterStore::Path CharacterStore::RemoveStyle(const VoiceInfo& selected, cons
             {"voiceId", voice.id}, {"wasDefault", changeDefault},
             {"originalFolder", voice.folder.lexically_relative(trash.parent_path()).generic_u8string()}
         });
+        const auto latest = CurrentCharacter();
+        FindStyle(latest, selected);
+        validateRemoval(latest);
         if (voice.style.empty()) {
             fs::create_directory(backup);
             if (fs::exists(prosody)) {
@@ -425,8 +469,10 @@ CharacterStore::Path CharacterStore::RemoveStyle(const VoiceInfo& selected, cons
         }
         movedVoice = true;
         if (changeDefault) {
-            profile["defaultVoiceId"] = replacementId;
-            Save();
+            auto updated = profile;
+            updated["defaultVoiceId"] = replacementId;
+            SaveLocked(updated);
+            profile.swap(updated);
         }
     } catch (...) {
         if (movedVoice) {

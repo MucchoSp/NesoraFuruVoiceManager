@@ -2,6 +2,7 @@
 #pragma once
 #include "NesoraAppInfo.h"
 #include "NesoraDialogs.h"
+#include "NesoraLicenseViewer.h"
 #include <wx/wx.h>
 #include <wx/hyperlink.h>
 
@@ -48,6 +49,12 @@ inline void AddHelp(wxFrame* frame, wxMenuBar* menus, theme::App app, const wxSt
     frame->Bind(wxEVT_MENU, [frame, guide](wxCommandEvent&) {
         dialogs::Notice(frame, wxS("使用方法"), guide);
     }, wxID_HELP);
+    help->AppendSeparator();
+    for (int i = 0; i < static_cast<int>(std::size(licenses::documents)); ++i) {
+        const auto id = help->Append(wxID_ANY, wxString(licenses::documents[i].title) + wxS("…"))->GetId();
+        frame->Bind(wxEVT_MENU, [frame, app, i](wxCommandEvent&) { licenses::Show(frame, app, i); }, id);
+    }
+    help->AppendSeparator();
     auto link = [frame, help](const wxString& label, const char* url) {
         const auto id = help->Append(wxID_ANY, label)->GetId();
         frame->Bind(wxEVT_MENU, [frame, url](wxCommandEvent&) {

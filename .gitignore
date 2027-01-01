@@ -22,8 +22,14 @@ build/
 .vscode/
 .vs/
 
-# たぶんgithub関係
+# リポジトリ直下の不具合報告フォームだけを管理する
 .github/
+!/.github/
+/.github/*
+!/.github/ISSUE_TEMPLATE/
+/.github/ISSUE_TEMPLATE/*
+!/.github/ISSUE_TEMPLATE/bug-report.yml
 
 # 作業用フォルダ
 work/
+__pycache__/

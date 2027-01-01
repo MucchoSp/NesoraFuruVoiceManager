@@ -2,14 +2,10 @@
 #pragma once
 
 #include "NesoraFeedback.h"
+#include "NesoraDocumentFile.h"
 #include <wx/wx.h>
-#include <wx/file.h>
 #include <wx/filename.h>
 #include <filesystem>
-#include <fstream>
-#include <optional>
-#include <stdexcept>
-#include <string>
 
 namespace nesora::dialogs {
 // The explicit IDs preserve the results of the original two- and three-button dialogs.
@@ -87,19 +83,6 @@ inline Resolution ExternalChange(wxWindow* owner, const wxString& document, cons
     }
 }
 
-// A missing file is distinct from an empty file. Compare the original bytes, not normalized JSON.
-using Snapshot = std::optional<std::string>;
-
-inline Snapshot ReadSnapshot(const std::filesystem::path& path)
-{
-    if (!std::filesystem::exists(path)) return std::nullopt;
-    std::ifstream file(path, std::ios::binary);
-    if (!file) throw std::runtime_error("ファイルを開けません。\n" + path.u8string());
-    std::string data{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-    if (file.bad()) throw std::runtime_error("ファイルを読み込めません。\n" + path.u8string());
-    return data;
-}
-
 inline bool SameFile(const std::filesystem::path& a, const std::filesystem::path& b)
 {
     if (a.empty() || b.empty()) return false;
@@ -108,14 +91,4 @@ inline bool SameFile(const std::filesystem::path& a, const std::filesystem::path
            wxFileName(wxString::FromUTF8(a.u8string())).SameAs(wxFileName(wxString::FromUTF8(b.u8string())));
 }
 
-// Check again after any confirmation and immediately before publishing the temporary file.
-inline bool WriteIfUnchanged(const std::filesystem::path& path, const std::string& bytes, const Snapshot& expected)
-{
-    wxTempFile temp(wxString::FromUTF8(path.u8string()));
-    if (!temp.IsOpened() || !temp.Write(bytes.data(), bytes.size()))
-        throw std::runtime_error("一時ファイルに書き込めません。保存先の空き容量と権限を確認してください。\n" + path.u8string());
-    if (ReadSnapshot(path) != expected) return false;
-    if (!temp.Commit()) throw std::runtime_error("ファイルを保存できません。\n" + path.u8string());
-    return true;
-}
 }

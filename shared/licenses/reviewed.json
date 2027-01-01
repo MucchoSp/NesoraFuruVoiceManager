@@ -1,0 +1,87 @@
+{
+  "documents": {
+    "dictionary": {
+      "COPYING": "f4eca42ebd930e2c6e57fca58319d989bebcd1510cb7714b149c50f5425135ea"
+    },
+    "engine": {
+      "MeCab/COPYING": "05e94c185a3e31f0c658f7011132be952b6d1a4d588b682f92da380e0a290650",
+      "MeCab/Darts.txt": "e7dffa402cc3cb4b9e43013767170e99b7395b6dc84d8b2833c660089e4940b5",
+      "OpenJTalk/COPYING": "14f380a0db8dce139fdcfb731d21e993a31a00b68907515d1c54a5f356241343"
+    },
+    "json": {
+      "nlohmann-json/CC0-1.0.txt": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "nlohmann-json/LICENSE.MIT": "d64d1b4d948aa7751cfb613c02dc246aab7b358d760053e6580f01affe946906",
+      "nlohmann-json/NOTICES.txt": "f27c89d063014c1293bbcd81a66a7d7b4ac1d460119732c3c18973b7251c0740"
+    },
+    "maker": {
+      "wxWidgets/3rdparty/pcre/NOTICES.txt": "efe616fa4aaccac75061558f301f767c88227d493ebaa8807bc030ec18d71a81",
+      "wxWidgets/3rdparty/pcre/Unicode-3.0.txt": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
+    },
+    "manager": {
+      "wxWidgets/src/tiff/NOTICES.txt": "f2a853005a71ae23ae6904c0d3b751b9efccabc05421504c8047fe775aacb8f0",
+      "wxWidgets/src/zlib/minizip/MiniZip64_info.txt": "8a3aa14b12f22fa91a6cc84b39d76298dc28ea577fb6bbcf0ebe94e4eda77d1d",
+      "wxWidgets/src/zlib/minizip/NOTICES.txt": "8cb301aebbb889870621cdc4685c4971f8f7d98b2ab805b88cf8d23dd1106996"
+    },
+    "wx": {
+      "wxWidgets/3rdparty/libwebp/COPYING": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+      "wxWidgets/3rdparty/libwebp/PATENTS": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c",
+      "wxWidgets/3rdparty/nanosvg/LICENSE.txt": "05013ed6643293c88110521dd5cdd4700d5a9f74f58fd168ed604e9aa90a9157",
+      "wxWidgets/3rdparty/pcre/LICENCE.md": "197d8a73ffee0d6b09adba2f9c677b5f5aede24edf89258a68e48248d010d811",
+      "wxWidgets/XPM.txt": "7c59a1c3282a8eb082802670225e4807fd428a66f2fbe2021aec2c7c1855e11d",
+      "wxWidgets/docs/gpl.txt": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6",
+      "wxWidgets/docs/lgpl.txt": "cc535c21133c895b56b374c8a1dc1eb948d99003ed2b47372069456b62f42b24",
+      "wxWidgets/docs/licence.txt": "7132837c2af55bd7ce8bfc72ef837e0caafee6b1e5eefb9cecdee713c29f57cc",
+      "wxWidgets/src/expat/expat/COPYING": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87",
+      "wxWidgets/src/jpeg/README": "913af09f785683accdf660b85dcf27fdd567d4ad649daa95cb8771b040db79d1",
+      "wxWidgets/src/png/LICENSE": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526",
+      "wxWidgets/src/tiff/LICENSE.md": "0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade",
+      "wxWidgets/src/zlib/LICENSE": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
+    }
+  },
+  "inputs": {
+    "engine": {
+      "CMakeLists.txt": "06db2d911c9e30f7c35b4827224f508a49c6ddc047de2c48dd63951d6bfb4977",
+      "mecab/src/darts.h": "989e6d411fb4aa52672934a831c069e91de81136f2547772627d65ba031b88ee"
+    },
+    "maker": {
+      "3rdparty/pcre/maint/Unicode.tables/Scripts.txt": "9f5e50d3abaee7d6ce09480f325c706f485ae3240912527e651954d2d6b035bf",
+      "include/wx/version.h": "a42332bac7923708c4f70fc6ac096a5ce3b232a2653f81e2e577566f59f6a530"
+    },
+    "manager": {
+      "include/wx/version.h": "06e62daea8e7a77df09c450170a77feaf63b7b43dfcc83dd3d9406e45258524b",
+      "src/common/imagxpm.cpp": "4b0f6a2256cf60636e42fd6a14a4155c12a2174fd5443cdcd46c3e39b0c586fb"
+    },
+    "single": {
+      "json.hpp": "68ac40c3e8a2c8f9c8931dcf3c89520caf4dacd8fe6b6d2c16a1e04dcf158482"
+    },
+    "split": {
+      "include/nlohmann/detail/abi_macros.hpp": "4133fc62456d2f8c0c842199d921beedd337410273c12e042b1eb12b45df1012",
+      "include/nlohmann/detail/conversions/to_chars.hpp": "cebd9e7be3c7f702feae3809ce79ebf2ac6a84db450d07dc33db65da8bce2d15",
+      "include/nlohmann/detail/conversions/zmij.hpp": "e9d15beebe90facb4ee57c1050a7dbfdbed314d6c3c04a1da748bbe3f8720c5f",
+      "include/nlohmann/detail/meta/cpp_future.hpp": "d7e8d81fe512e2edae05055531ceed4fd6277132ec53760a51adc4502e63aa52",
+      "include/nlohmann/detail/string_utils.hpp": "1b458e41dbcc678c5919c7e3a77d66fe21df8d6537577656659b46f5f9782665",
+      "include/nlohmann/json.hpp": "70233d19d1c7494b65ff44525de8a2bdac1b69061d00c6c5b44ee1f4c97820a3",
+      "include/nlohmann/thirdparty/hedley/hedley.hpp": "196348ac6753f7638ed53cb05b39026046d424b583c5d7ecc2eb1aeb827e08e3"
+    },
+    "wx": {
+      "3rdparty/libwebp/configure.ac": "232bfab87563330c9a54dd58521621e717097a7d9610b2859a02f35767ae1671",
+      "3rdparty/nanosvg/src/nanosvg.h": "4b142e0c43203224616dd633c71c922f2064610e7177ff151eb71025546e407b",
+      "3rdparty/pcre/src/wx/config.h": "522e75ee7bdb3e04a6eaf4162f181cc2d41345c49f4b6d77066e1d70bd2014c4",
+      "src/expat/expat/lib/expat.h": "71be1f9e24a8edf1c27038a28441c947c3d75f19cf36d3a17ce59f8bb7298317",
+      "src/jpeg/jversion.h": "697baa817c3b851ef8b388d20e26ae8db75205899831f79de9918dd4e08b7d77",
+      "src/png/png.h": "5758258cb691e429bafbf16057210e2d9bfa2c33b6c4636a6db562480f39b273",
+      "src/tiff/libtiff/tiffvers.h": "9febac3e31b5a359fa4d79c4f359d59e368e847fe718c70ea3335a579836f272",
+      "src/zlib/zlib.h": "818667d6ab6a37fe7469cb06a7f0cb2c2cb2f2c948a03e5accf1a4a74bf3020a"
+    }
+  },
+  "own": {
+    "engine": "6faa5f76d1fea596c7648ae3faa60486dba106088486768d7e892ece47967b97",
+    "manager": "12cdb66c3a18c71661a25518b3223da49accd30a5bd5d7fef0d3334170d4047d",
+    "prosody-maker": "12cdb66c3a18c71661a25518b3223da49accd30a5bd5d7fef0d3334170d4047d",
+    "voice-maker": "6faa5f76d1fea596c7648ae3faa60486dba106088486768d7e892ece47967b97"
+  },
+  "policy": {
+    "TERMS-OF-USE.txt": "a139acd1cd04b0794f2a1cd93ed563ae1b6042ba06eb3b760163fd857f82b350",
+    "USAGE-GUIDE.txt": "08428d3c84143b0acf142ccfa4db85ec6c76f48bc7a537924dee35aa2fce79e8"
+  }
+}

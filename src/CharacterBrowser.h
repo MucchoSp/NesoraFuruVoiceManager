@@ -28,6 +28,7 @@ public:
     explicit CharacterProfile(wxWindow* parent);
     void UpdateProfile(const Character* character, const VoiceInfo* voice, bool filtering);
     void ResetArt();
+    wxButton* TermsButton() const { return terms_; }
 
 private:
     wxPanel* portrait_;
@@ -36,7 +37,7 @@ private:
     wxBitmap scaled_;
     wxStaticText *name_, *reading_, *style_;
     wxTextCtrl* description_;
-    wxButton* details_;
+    wxButton *details_, *terms_;
     wxString metadata_;
     void ShowDetails();
 };

@@ -198,10 +198,15 @@ CharacterProfile::CharacterProfile(wxWindow* parent)
     description_->SetMinSize(FromDIP(wxSize(1, 86)));
     ui::Paint(description_, ui::Surface::Content);
     layout->Add(description_, 2, wxEXPAND | wxTOP, gap);
+    terms_ = ui::Button(this, wxS("利用規約…"));
+    terms_->SetToolTip(wxS("キャラクターの共通規約と、選択中の話し方の個別規約を確認します。"));
     details_ = ui::Button(this, wxS("詳細…"));
     details_->SetToolTip(wxS("ID、ファイル形式、保存場所などを表示します。"));
     details_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ShowDetails(); });
-    layout->Add(details_, 0, wxALIGN_RIGHT | wxTOP, gap);
+    auto* buttons = new wxBoxSizer(wxHORIZONTAL);
+    buttons->Add(terms_, 0, wxRIGHT, gap);
+    buttons->Add(details_);
+    layout->Add(buttons, 0, wxALIGN_RIGHT | wxTOP, gap);
     SetSizer(ui::Padded(this, layout));
 }
 
@@ -220,6 +225,7 @@ void CharacterProfile::UpdateProfile(const Character* character, const VoiceInfo
         label->Show(!value.empty());
     };
     metadata_.clear();
+    terms_->Enable(character != nullptr);
     details_->Enable(character && voice);
     if (!character || !voice) {
         ResetArt();

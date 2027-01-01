@@ -5,6 +5,7 @@
 #include <wx/iconbndl.h>
 #include "NesoraVoiceManager.h"
 #include "CharacterBrowser.h"
+#include "ManagerMenus.h"
 #include "ManagerPreview.h"
 #include <wx/srchctrl.h>
 #include "InstallationLocation.h"
@@ -17,6 +18,8 @@
 #include <wx/notebook.h>
 #include "Packages.h"
 void AddPackagePages(wxNotebook* tabs, wxFrame* frame, wxMenuBar* menus);
+void ShowDiagnostics(wxWindow* parent, const wxString& characters);
+void ShowEnvironmentInfo(wxWindow* parent, const wxString& characters);
 #endif
 
 namespace fs = std::filesystem;
@@ -27,13 +30,14 @@ wxIMPLEMENT_APP(NesoraVoiceManager);
 
 int NesoraVoiceManager::OnRun()
 {
-    if (argc == 3 && wxString(argv[1]) == "--preview") return RunManagerPreview(argv[2]);
+    if (argc == 3 && wxString(argv[1]) == "--preview-memory") return RunManagerPreview(argv[2], true);
+    if (argc == 3 && wxString(argv[1]) == "--preview") return RunManagerPreview(argv[2], false);
     return wxApp::OnRun();
 }
 
 bool NesoraVoiceManager::OnInit()
 {
-    if (argc == 3 && wxString(argv[1]) == "--preview") return true;
+    if (argc == 3 && (wxString(argv[1]) == "--preview" || wxString(argv[1]) == "--preview-memory")) return true;
 #ifdef __WXMSW__
     std::vector<std::wstring> args;
     for (int i = 1; i < argc; ++i) args.emplace_back(argv[i]);
@@ -48,17 +52,25 @@ bool NesoraVoiceManager::OnInit()
     }
 #endif
     wxInitAllImageHandlers();
-    auto* frame = new NesoraVoiceManagerFrame();
+    wxString file;
+#ifdef __WXMSW__
+    if (argc == 2) {
+        const wxString arg(argv[1]);
+        if (arg.Lower().EndsWith(".nsvoice") || arg.Lower().EndsWith(".zip")) file = arg;
+    }
+#endif
+    auto* frame = new NesoraVoiceManagerFrame(!file.empty());
     SetTopWindow(frame);
     frame->Show();
 #ifdef __WXMSW__
     const auto status = packages::Installation::RestartStatus(args);
     if (!status.empty()) feedback::Info(frame, wxString::FromUTF8(status));
+    if (!file.empty()) frame->CallAfter([frame, file] { frame->ImportCharacter(file); });
 #endif
     return true;
 }
 
-NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
+NesoraVoiceManagerFrame::NesoraVoiceManagerFrame(bool openingCharacter)
     : wxFrame(nullptr, wxID_ANY, wxString::FromUTF8(nesora::app::name))
 {
 #ifdef __WXMSW__
@@ -148,6 +160,7 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
     auto* info = new wxBoxSizer(wxVERTICAL);
     info->Add(ui::Label(panel, wxS("プロフィール"), ui::Type::Section), 0, wxBOTTOM, tight);
     profile = new CharacterProfile(panel);
+    profile->TermsButton()->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ShowTerms(false); });
     profile->SetMinSize(FromDIP(wxSize(226, 330)));
     info->Add(profile, 1, wxEXPAND);
     browser->Add(info, 10, wxEXPAND);
@@ -163,12 +176,7 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
     nesora::Scrollable(panel, ui::Padded(panel, layout), wxSize(740, 490));
     auto* menus = new wxMenuBar;
     feedback::Install(this, false);
-    auto click = [](wxButton* button) {
-        if (!button->IsEnabled()) return;
-        wxCommandEvent event(wxEVT_BUTTON, button->GetId());
-        event.SetEventObject(button);
-        button->HandleWindowEvent(event);
-    };
+    auto click = manager::Click;
     auto action = [this, panel, click](wxMenu* menu, wxButton* button, const wxString& label,
                                        bool always = false) {
         auto id = menu->Append(wxID_ANY, label)->GetId();
@@ -184,6 +192,23 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
     };
     auto* file = new wxMenu;
     action(file, choose, wxS("フォルダーを開く…\tCtrl+O"), true);
+#ifdef __WXMSW__
+    auto* importItem = file->Append(wxID_ANY, wxS("キャラクターを追加…"));
+    Bind(wxEVT_MENU, [this, tabs](wxCommandEvent&) {
+        tabs->SetSelection(0);
+        ImportCharacter();
+    }, importItem->GetId());
+    auto* associate = file->Append(wxID_ANY, wxS(".nsvoice の関連付け…"));
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { ConfigureVoiceAssociation(); }, associate->GetId());
+    file->AppendSeparator();
+#endif
+    auto rootFolder = [this] { return fs::u8path(currentFolder.utf8_string()); };
+    manager::BindFolderLabel(folderLabel, rootFolder);
+    manager::AddFolderCommands(*file, this, wxS("キャラクターの参照元フォルダー"), rootFolder);
+    manager::AddFolderCommands(*file, this, wxS("voices フォルダー"), [rootFolder] {
+        return rootFolder() / "voices";
+    }, false);
+    file->AppendSeparator();
     file->Append(wxID_FIND, wxS("キャラクターを検索\tCtrl+F"));
     Bind(wxEVT_MENU, [this, tabs](wxCommandEvent&) {
         if (tabs) tabs->SetSelection(0);
@@ -200,10 +225,61 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { Close(); }, wxID_EXIT);
     menus->Append(file, wxS("ファイル(&F)"));
 
+    auto addIdCommand = [this, panel](wxMenu& menu, bool character, bool popup) {
+        const wxString name = character ? wxS("キャラクターID") : wxS("声のID");
+        auto selectedId = [this, panel, character]() -> wxString {
+            const int index = SelectedIndex();
+            if (!panel->IsShown() || index == wxNOT_FOUND) return {};
+            const auto* voice = SelectedVoice();
+            if (!character && !voice) return {};
+            const auto& id = character ? catalog.characters[index].id : voice->id;
+            if (id.find_first_not_of(" \t\r\n") == std::string::npos || id.find('\0') != std::string::npos) return {};
+            return wxString::FromUTF8(id);
+        };
+        auto* item = menu.Append(wxID_ANY, name + wxS("をコピー"));
+        if (popup) item->Enable(!selectedId().empty());
+        else Bind(wxEVT_UPDATE_UI, [selectedId](wxUpdateUIEvent& e) {
+            e.Enable(!selectedId().empty());
+        }, item->GetId());
+        menu.Bind(wxEVT_MENU, [this, selectedId, name](wxCommandEvent&) {
+            const auto id = selectedId();
+            if (id.empty()) return;
+            if (manager::CopyText(id)) feedback::Info(this, name + wxS("をコピーしました。"));
+            else feedback::Error(this, name + wxS("をコピーできません"), wxS("クリップボードに書き込めません。"),
+                                 wxS("しばらく待ってから、もう一度お試しください。"));
+        }, item->GetId());
+    };
+
+    auto addTerms = [this, panel](wxMenu& menu, bool individual, bool popup) {
+        const auto id = menu.Append(wxID_ANY, wxS("利用規約…"))->GetId();
+        if (!popup) Bind(wxEVT_UPDATE_UI, [this, panel, individual](wxUpdateUIEvent& e) {
+            e.Enable(panel->IsShown() && SelectedIndex() != wxNOT_FOUND && (!individual || SelectedVoice()));
+        }, id);
+        menu.Bind(wxEVT_MENU, [this, panel, individual](wxCommandEvent&) {
+            if (panel->IsShown()) ShowTerms(individual);
+        }, id);
+    };
     auto* characters = new wxMenu;
     action(characters, create, wxS("新規作成…\tCtrl+N"), true);
     action(characters, editButton, wxS("編集…"));
     action(characters, copyCharacter, wxS("複製…"));
+    characters->AppendSeparator();
+    addTerms(*characters, false, false);
+#ifdef __WXMSW__
+    const auto exportId = characters->Append(wxID_ANY, wxS("配布用 ZIP を作成…"))->GetId();
+    Bind(wxEVT_UPDATE_UI, [this, panel](wxUpdateUIEvent& e) {
+        e.Enable(panel->IsShown() && SelectedIndex() != wxNOT_FOUND);
+    }, exportId);
+    Bind(wxEVT_MENU, [this, panel](wxCommandEvent&) { if (panel->IsShown()) ExportCharacter(); }, exportId);
+#endif
+    manager::AddFolderCommands(*characters, this, wxS("キャラクターフォルダー"), [this, panel] {
+        const int index = SelectedIndex();
+        return panel->IsShown() && index != wxNOT_FOUND ? catalog.characters[index].folder : fs::path{};
+    });
+    addIdCommand(*characters, true, false);
+    manager::AddFolderCommands(*characters, this, wxS("削除したキャラクターの退避先"), [rootFolder] {
+        return rootFolder() / ".deleted-characters";
+    }, false);
     characters->AppendSeparator();
     action(characters, deleteCharacter, wxS("削除…"));
     menus->Append(characters, wxS("キャラクター(&C)"));
@@ -217,7 +293,88 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
     styles->AppendSeparator();
     action(styles, voiceButton, voiceButton->GetLabel());
     action(styles, prosodyButton, prosodyButton->GetLabel());
+    styles->AppendSeparator();
+    addTerms(*styles, true, false);
+    manager::AddFolderCommands(*styles, this, wxS("話し方フォルダー"), [this, panel] {
+        const auto* voice = SelectedVoice();
+        return panel->IsShown() && voice ? voice->folder : fs::path{};
+    });
+    addIdCommand(*styles, false, false);
+    manager::AddFolderCommands(*styles, this, wxS("削除した話し方の退避先"), [rootFolder] {
+        return rootFolder() / ".deleted-styles";
+    }, false);
     menus->Append(styles, wxS("話し方(&V)"));
+
+    characterList->Bind(wxEVT_CONTEXT_MENU, [this, create, refresh, addIdCommand, addTerms](wxContextMenuEvent& e) {
+        const bool keyboard = e.GetPosition() == wxDefaultPosition;
+        const auto point = characterList->ScreenToClient(e.GetPosition());
+        const int row = keyboard ? characterList->GetSelection() :
+            (characterList->GetClientRect().Contains(point) ? characterList->VirtualHitTest(point.y) : wxNOT_FOUND);
+        characterList->SetFocus();
+        wxMenu menu;
+        wxRect bounds;
+        if (row != wxNOT_FOUND) {
+            if (row != characterList->GetSelection()) {
+                characterList->SetSelection(row);
+                ShowCharacter();
+            }
+            bounds = characterList->GetItemRect(row);
+            manager::AddButton(menu, create, wxS("新規作成…"));
+            manager::AddButton(menu, editButton);
+            manager::AddButton(menu, copyCharacter);
+            menu.AppendSeparator();
+            addTerms(menu, false, true);
+            manager::AddPopupFolder(menu, this, catalog.characters[SelectedIndex()].folder);
+            addIdCommand(menu, true, true);
+            menu.AppendSeparator();
+            manager::AddButton(menu, deleteCharacter);
+        } else {
+            manager::AddButton(menu, create, wxS("キャラクターを新規作成…"));
+            manager::AddButton(menu, refresh);
+        }
+        characterList->PopupMenu(&menu, manager::PopupPosition(characterList, e, bounds));
+    });
+    voiceList->Bind(wxEVT_CONTEXT_MENU, [this, refresh, addIdCommand, addTerms](wxContextMenuEvent& e) {
+        const bool keyboard = e.GetPosition() == wxDefaultPosition;
+        const auto point = voiceList->ScreenToClient(e.GetPosition());
+        int row = keyboard ? voiceList->GetSelection() : voiceList->HitTest(point);
+        wxRect bounds;
+        if (row < 0 || static_cast<unsigned>(row) >= voiceList->GetCount()) row = wxNOT_FOUND;
+#ifdef __WXMSW__
+        // LB_ITEMFROMPOINT returns the nearest row even on empty space below the list.
+        if (row != wxNOT_FOUND && (!voiceList->GetItemRect(row, bounds) ||
+            (!keyboard && !bounds.Contains(point)))) row = wxNOT_FOUND;
+#endif
+        voiceList->SetFocus();
+        wxMenu menu;
+        if (row != wxNOT_FOUND) {
+            if (row != voiceList->GetSelection()) {
+                voiceList->SetSelection(row);
+                ShowSelection();
+            }
+            manager::AddButton(menu, preview->play);
+            manager::AddButton(menu, preview->stop);
+            menu.AppendSeparator();
+            manager::AddButton(menu, voiceButton);
+            manager::AddButton(menu, prosodyButton);
+            menu.AppendSeparator();
+            addTerms(menu, true, true);
+#ifdef __WXMSW__
+            auto* createZip = menu.Append(wxID_ANY, wxS("配布用 ZIP を作成…"));
+            menu.Bind(wxEVT_MENU, [this](wxCommandEvent&) { ExportCharacter(); }, createZip->GetId());
+#endif
+            manager::AddPopupFolder(menu, this, SelectedVoice()->folder);
+            addIdCommand(menu, false, true);
+            menu.AppendSeparator();
+            manager::AddButton(menu, newStyle);
+            manager::AddButton(menu, copyStyle);
+            manager::AddButton(menu, deleteStyle);
+        } else {
+            manager::AddButton(menu, newStyle, wxS("話し方を新規作成…"));
+            manager::AddButton(menu, refresh);
+        }
+        voiceList->PopupMenu(&menu, manager::PopupPosition(voiceList, e, bounds));
+    });
 
     Bind(wxEVT_CHAR_HOOK, [this, click, panel](wxKeyEvent& e) {
         if (e.GetModifiers() == wxMOD_NONE) {
@@ -256,10 +413,20 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
     nesora::app::AddHelp(this, menus, ui::App::Manager,
         wxS("Ctrl+O で voices を含むフォルダーを開きます。Ctrl+N でキャラクターを作成できます。\n")
         wxS("Ctrl+F で名前や読みを検索し、Esc で検索を解除します。\n")
+        wxS("一覧のメニュー（右クリック／Shift+F10）から、フォルダーを開いたりパスをコピーしたりできます。\n")
+        wxS("キャラクターや話し方を右クリックすると、キャラクターIDや声のIDをコピーできます。\n")
+        wxS("画面上部のフォルダーパスも右クリックできます。\n")
         wxS("F2 でキャラクターを編集、または話し方を声制作器で開きます。\n")
         wxS("Delete で選択した項目の削除を確認します。Ctrl+R で一覧を再読み込みします。\n")
         wxS("キャラクタータブでは F5 または試聴欄の Enter で読み上げ、Esc で停止します。\n")
         wxS("他のタブでは F5 でも一覧を再読み込みできます。"));
+#ifdef __WXMSW__
+    auto* help = menus->GetMenu(menus->GetMenuCount() - 1);
+    const int diagnose = help->Insert(1, wxID_ANY, wxS("インストール環境の診断…"))->GetId();
+    const int environment = help->Insert(2, wxID_ANY, wxS("環境情報…"))->GetId();
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowDiagnostics(this, currentFolder); }, diagnose);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowEnvironmentInfo(this, currentFolder); }, environment);
+#endif
     SetMenuBar(menus);
     feedback::Info(this, wxS("voices フォルダーのある音諳本体のフォルダーを選んでください。"));
     nesora::Preferences prefs("manager.json");
@@ -323,7 +490,7 @@ NesoraVoiceManagerFrame::NesoraVoiceManagerFrame()
             break;
         }
     }
-    if (tabs) prefs.SelectTab(tabs);
+    if (tabs && !openingCharacter) prefs.SelectTab(tabs);
     if (wxDirExists(wxFileName(root, wxS("voices")).GetFullPath()) && !SaveInstallationRoot(root))
         feedback::Info(this, wxS("本体の場所を保存できません。設定フォルダーの書き込み権限を確認してください。"));
 }
@@ -359,8 +526,8 @@ bool NesoraVoiceManagerFrame::LoadFolder(const wxString& folder)
     size_t count = 0;
     for (const auto& character : catalog.characters) count += character.voices.size();
     feedback::Context(this, wxString::Format(wxS("キャラクター %zu 件　話し方 %zu 件"), catalog.characters.size(), count));
-    feedback::Info(this, catalog.unreadable ?
-        wxString::Format(wxS("%zu 件を読み込めません。ファイルの形式と権限を確認してください。"), catalog.unreadable) :
+    feedback::Info(this, !catalog.unreadable.empty() ?
+        wxString::Format(wxS("%zu 件を読み込めません。ファイルの形式と権限を確認してください。"), catalog.unreadable.size()) :
         wxString(wxS("キャラクターと話し方の一覧を読み込みました。")));
     return true;
 }
@@ -384,6 +551,13 @@ void NesoraVoiceManagerFrame::FilterCharacters()
 
 bool NesoraVoiceManagerFrame::ReloadSelection(const fs::path& character, const fs::path& style)
 {
+    // Loading the catalog temporarily selects other rows. Restore only after
+    // the final selection is known, even if a folder was reused by another ID.
+    const auto* previous = SelectedVoice();
+    const auto previousFolder = previous ? previous->folder : fs::path{};
+    const auto characterId = previous ? catalog.characters[SelectedIndex()].id : std::string{};
+    const auto voiceId = previous ? previous->id : std::string{};
+    const auto draft = preview->CaptureDraft();
     if (!LoadFolder(currentFolder)) return false;
     for (size_t i = 0; i < catalog.characters.size(); ++i) {
         const auto& item = catalog.characters[i];
@@ -402,6 +576,9 @@ bool NesoraVoiceManagerFrame::ReloadSelection(const fs::path& character, const f
                 break;
             }
         }
+        if (const auto* current = SelectedVoice(); current && current->folder == previousFolder &&
+            item.id == characterId && current->id == voiceId && current->format != VoiceInfo::Format::Unsupported)
+            preview->RestoreDraft(draft);
         return true;
     }
     return false;

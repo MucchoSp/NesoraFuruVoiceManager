@@ -4,13 +4,13 @@
 #include "NesoraUserDirectory.h"
 #include <wx/wx.h>
 #include <wx/display.h>
-#include <wx/file.h>
 #include <wx/notebook.h>
 #include <wx/scrolwin.h>
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <vector>
 #ifdef __WXMSW__
 #include <wx/msw/wrapwin.h>
 #endif
@@ -27,7 +27,7 @@ inline void Scrollable(wxScrolledWindow* panel, wxSizer* layout, wxSize minimum)
     panel->SetScrollRate(panel->FromDIP(12), panel->FromDIP(12));
 }
 
-// Personal UI state only. Never use this file to locate an engine or to open a document.
+// Personal UI state only. Never resolve executable code or automatically open a document from it.
 class Preferences {
     using Json = nlohmann::json;
     using Path = std::filesystem::path;
@@ -105,6 +105,29 @@ public:
         return it != values_.end() && it->is_boolean() ? it->get<bool>() : fallback;
     }
 
+    int Integer(const char* key, int low, int high, int fallback) const
+    {
+        return Number(values_, key, low, high, fallback);
+    }
+
+    std::vector<Path> RecentFiles(size_t maximum) const
+    {
+        std::vector<Path> result;
+        auto it = values_.find("recent");
+        if (it == values_.end() || !it->is_array()) return result;
+        for (const auto& item : *it) {
+            if (!item.is_string()) continue;
+            const auto& text = item.get_ref<const std::string&>();
+            if (text.size() > 4096 || text.find_first_of("\r\n\t") != std::string::npos ||
+                text.find('\0') != std::string::npos) continue;
+            auto path = std::filesystem::u8path(text);
+            if (path.is_absolute() && path.extension() == ".json" &&
+                std::find(result.begin(), result.end(), path) == result.end()) result.push_back(path);
+            if (result.size() == maximum) break;
+        }
+        return result;
+    }
+
     std::string Text(const char* key, std::string fallback = {}) const
     {
         const auto it = values_.find(key);
@@ -127,11 +150,11 @@ public:
         if (tab != tabs->GetSelection()) tabs->SetSelection(tab);
     }
 
-    void Restore(wxFrame* frame, wxSize initial) const
+    void Restore(wxFrame* frame, wxSize initial, bool useWindow = true) const
     {
         frame->SetClientSize(frame->FromDIP(initial));
         const Json empty;
-        const auto& win = values_.contains("window") ? values_.at("window") : empty;
+        const auto& win = useWindow && values_.contains("window") ? values_.at("window") : empty;
         auto coord = [&](const char* key, int def) { return Number(win, key, -100000, 100000, def); };
         wxRect rect(coord("x", -200000), coord("y", -200000),
                     Number(win, "width", 100, 64000, 0), Number(win, "height", 100, 64000, 0));
@@ -156,20 +179,14 @@ public:
         if (win.contains("maximized") && win.at("maximized") == true) frame->Maximize();
     }
 
-    void Save(wxFrame* frame, Json data) const
+    bool Save(wxFrame* frame, Json data, bool rememberWindow = true) const
     {
-        if (file_.empty()) return;
-        // A failed preferences write must not block closing or affect document saves.
-        wxLogNull quiet;
-        std::error_code ec;
-        std::filesystem::create_directories(file_.parent_path(), ec);
-        if (ec) return;
+        if (file_.empty()) return false;
         data["version"] = 1;
-        data["window"] = Window(frame);
+        if (rememberWindow) data["window"] = Window(frame);
         auto bytes = data.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
-        if (bytes.size() > limit) return;
-        wxTempFile file(wxString::FromUTF8(file_.u8string()));
-        if (file.IsOpened() && file.Write(bytes.data(), bytes.size())) file.Commit();
+        if (bytes.size() > limit) return false;
+        return SaveUserFile(file_, bytes);
     }
 };
 }

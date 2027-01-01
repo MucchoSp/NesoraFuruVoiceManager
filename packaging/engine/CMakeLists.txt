@@ -11,6 +11,12 @@ project(NesoraEngineDistribution VERSION ${CMAKE_MATCH_1} LANGUAGES C CXX)
 if(NOT WIN32)
     message(FATAL_ERROR "This distribution target builds the Windows DLL")
 endif()
+# Keep the packaged DLL and its static Open JTalk objects on the same CRT.
+# The standalone engine project's own build settings are independent.
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+include(../../shared/cmake/NesoraSourcePaths.cmake)
 add_subdirectory("${NESORA_SOURCE}" engine EXCLUDE_FROM_ALL)
 set(NESORA_DIST_DIR "${CMAKE_CURRENT_LIST_DIR}/../../out/dist" CACHE PATH "Output directory for engine and dictionary ZIPs")
 include(../../shared/cmake/NesoraApplication.cmake)

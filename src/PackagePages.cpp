@@ -3,6 +3,7 @@
 #include "Packages.h"
 #include <NesoraDialogs.h>
 #include "InstallationLocation.h"
+#include "ManagerMenus.h"
 
 #include <wx/wx.h>
 #include <wx/listctrl.h>
@@ -95,6 +96,50 @@ class PackagePage final : public wxScrolledWindow {
             text += wxS("\n既定版を外すには、別の版を既定にするか「自動選択に戻す」を選んでください。");
         if (!row.managed) text += wxS("\nバックアップ・修復・アンインストールには管理情報が必要です。");
         details->ChangeValue(text);
+    }
+
+    packages::Path SelectedFolder() const
+    {
+        const auto index = list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+        return index >= 0 && size_t(index) < rows.size() ? rows[index].folder : packages::Path{};
+    }
+
+    void ContextMenu(wxContextMenuEvent& event)
+    {
+        const bool keyboard = event.GetPosition() == wxDefaultPosition;
+        int flags = 0;
+        const auto index = keyboard ? list->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED) :
+            list->HitTest(list->ScreenToClient(event.GetPosition()), flags);
+        list->SetFocus();
+        wxMenu menu;
+        wxRect bounds;
+        if (index >= 0 && size_t(index) < rows.size()) {
+            const auto state = wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED;
+            list->SetItemState(index, state, state);
+            Select(index);
+            list->GetItemRect(index, bounds);
+            manager::AddPopupFolder(menu, this, rows[index].folder);
+            menu.AppendSeparator();
+            if (!rows[index].managed) {
+                manager::AddButton(menu, install);
+                manager::AddButton(menu, updates);
+                menu.AppendSeparator();
+            }
+            if (engines) {
+                manager::AddButton(menu, setDefault);
+                manager::AddButton(menu, resetDefault);
+                menu.AppendSeparator();
+            }
+            manager::AddButton(menu, backup);
+            manager::AddButton(menu, repair);
+            menu.AppendSeparator();
+            manager::AddButton(menu, uninstall);
+        } else {
+            manager::AddButton(menu, install);
+            manager::AddButton(menu, updates);
+            manager::AddButton(menu, restore);
+        }
+        list->PopupMenu(&menu, manager::PopupPosition(list, event, bounds));
     }
 
     void ChooseRoot()
@@ -256,6 +301,7 @@ public:
         header->Add(button(wxS("再読み込み"), &PackagePage::Reload));
         layout->Add(header, 0, wxEXPAND);
         location = ui::Label(this, {}, ui::Type::Note, wxST_ELLIPSIZE_MIDDLE);
+        manager::BindFolderLabel(location, [this] { return *root; });
         layout->Add(location, 0, wxEXPAND | wxTOP, tight);
 
         auto* toolbar = new wxBoxSizer(wxHORIZONTAL);
@@ -281,6 +327,7 @@ public:
         ui::FillLastColumn(list, 170);
         list->Bind(wxEVT_LIST_ITEM_DESELECTED, [this](wxListEvent&) { EnableActions(false); });
         list->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent& e) { Select(e.GetIndex()); });
+        list->Bind(wxEVT_CONTEXT_MENU, &PackagePage::ContextMenu, this);
         layout->Add(list, 2, wxEXPAND | wxTOP, gap);
 
         auto* actions = new wxBoxSizer(wxHORIZONTAL);
@@ -331,15 +378,20 @@ public:
                     book->SetSelection(book->FindPage(this));
                 }
                 auto* current = target();
-                if (!current || !current->IsEnabled()) return;
-                wxCommandEvent event(wxEVT_BUTTON, current->GetId());
-                event.SetEventObject(current);
-                current->HandleWindowEvent(event);
+                manager::Click(current);
             }, id);
         };
         command(&PackagePage::install);
         command(&PackagePage::updates);
         command(&PackagePage::chooseRoot);
+        manager::AddFolderCommands(*menu, book, wxS("導入先フォルダー"), [this] { return *root; });
+        manager::AddFolderCommands(*menu, book, wxS("選択したパッケージのフォルダー"), [this, enginePage] {
+            if (enginePage->IsShown()) return enginePage->SelectedFolder();
+            return IsShown() ? SelectedFolder() : packages::Path{};
+        });
+        manager::AddFolderCommands(*menu, book, wxS("バックアップフォルダー"), [this] {
+            return *root / ".package-backups";
+        }, false);
         menu->AppendSeparator();
         command(&PackagePage::backup, true);
         command(&PackagePage::restore);

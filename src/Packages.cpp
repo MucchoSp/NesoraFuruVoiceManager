@@ -331,6 +331,8 @@ Inventory Inspect(const Path& root)
         const auto path = engine ? "nesora/" + id : dict ? "dictionaries/" + id : apps.at(slot);
         Item item{slot, Name(slot), engine ? id : "", "未導入", path, engine};
         try {
+            const auto target = Target(root, path);
+            item.folder = engine || dict ? target : target.parent_path();
             const auto info = Target(root, location);
             if (fs::exists(info)) {
                 const auto r = Decode(Read(info), location);
@@ -367,12 +369,14 @@ Inventory Inspect(const Path& root)
                         Check(fs::is_regular_file(Target(root, path + "/" + name)), "辞書ファイルがありません。\n" + name);
                     result.dictionaries.insert(id);
                 }
+                item.filesChecked = true;
             }
         } catch (const std::exception& e) {
             if (item.status != "未管理") item.status = "管理情報エラー";
             item.details += std::string("\n確認できません。") + e.what();
         }
         if (engine && item.status == "未導入") continue;
+        if (item.status == "未導入") item.folder.clear();
         result.items.push_back(std::move(item));
     }
     for (auto& item : result.items)
@@ -804,6 +808,17 @@ struct Move {
     bool Undo() const { return MoveFileW(to.c_str(), from.c_str()) != 0; }
 };
 } // namespace
+
+std::string ArchiveKey(const std::string& name)
+{
+    ValidatePath(name);
+    return Lower(name);
+}
+
+Path ArchiveTarget(const Path& root, const std::string& relative)
+{
+    return Target(root, relative);
+}
 
 std::string FileSHA256(const Path& path) { return Hash(path); }
 

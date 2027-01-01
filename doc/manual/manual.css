@@ -1,0 +1,116 @@
+/* 音諳ふる 取扱説明書 */
+:root {
+  color-scheme: light dark;
+  --navy: #162e5a;
+  --voice: #c5de8c;
+  --prosody: #ea5555;
+  --paper: #fff;
+  --text: #213045;
+  --title: var(--navy);
+  --link: #1757a1;
+  --muted: #53657b;
+  --rule: #d5deea;
+  --tint: #f2f6fb;
+  --example: #f3f8e8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #151e2f;
+    --text: #e2e9f2;
+    --title: #f5f8fc;
+    --link: #9dcdff;
+    --muted: #b9c7d8;
+    --rule: #43536e;
+    --tint: #212f46;
+    --example: #253628;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--paper);
+  font: 1rem/1.85 "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  line-break: strict;
+}
+a { color: var(--link); text-underline-offset: .22em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.skip { position: absolute; left: 1rem; top: -8rem; padding: .5rem; background: var(--paper); }
+.skip:focus { top: .5rem; }
+.wrap { width: min(68rem, 92%); margin-inline: auto; }
+header { background: var(--navy); color: white; }
+header .wrap { display: flex; align-items: center; gap: .75rem; padding-block: 1rem; }
+header strong { font-size: 1.2rem; }
+.mark {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #ffffff80;
+  border-radius: .3rem;
+  background: linear-gradient(60deg, transparent 36%, white 36% 40%, var(--voice) 40% 52%, transparent 52%);
+}
+.platform { margin-left: auto; font-size: .85rem; }
+.layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  padding-block: 3rem;
+}
+nav { align-self: start; font-size: .95rem; }
+@media (min-width: 52rem) and (min-height: 28rem) {
+  nav { position: sticky; top: 2rem; }
+}
+nav strong { color: var(--muted); }
+nav ol { list-style: decimal-leading-zero; margin: 1rem 0 0; padding-left: 2rem; }
+nav li::marker { color: var(--muted); font: .85rem monospace; }
+nav a { display: block; padding: .45rem .25rem; text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+main { max-width: 46rem; }
+h1, h2, h3, dt { color: var(--title); line-height: 1.5; font-weight: 700; }
+h1 { font-size: clamp(1.4rem, 4vw, 2.25rem); margin: 0; }
+.lead { color: var(--muted); font-size: 1.1rem; }
+section { border-top: 1px solid var(--rule); margin-top: 2.25rem; padding-top: 1.75rem; }
+h2 { font-size: 1.45rem; margin: 0 0 1rem; border-left: .3rem solid var(--voice); padding-left: .8rem; }
+h3 { font-size: 1.1rem; margin: 1.6rem 0 .4rem; }
+p { margin: .6rem 0 1rem; }
+code, kbd { font: .95em/1.5 Consolas, monospace; }
+code { color: var(--title); }
+kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: .25rem; padding: .1rem .35rem; }
+.steps { padding-left: 1.6rem; }
+.steps li { padding-left: .3rem; margin-bottom: .75rem; }
+.steps li::marker { color: var(--link); font-weight: bold; }
+aside, .sample { padding: 1rem 1.25rem; background: var(--tint); border-radius: .5rem; margin-block: 1.25rem; }
+aside p { margin: .25rem 0 0; }
+.sample { background: var(--example); font-size: 1.1rem; }
+.keys { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; list-style: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; }
+td, th { padding: .55rem .75rem; text-align: left; border-bottom: 1px solid var(--rule); }
+thead { background: var(--tint); color: var(--title); }
+.makers { display: flex; flex-wrap: wrap; gap: 1rem; }
+.makers div { flex: 1 1 15rem; border-left: .3rem solid var(--voice); padding-left: 1rem; }
+.makers div + div { border-color: var(--prosody); }
+dd { margin: .3rem 0 0; }
+footer { margin-top: 2rem; text-align: right; }
+
+@media (max-width: 51.99rem) {
+  .layout { display: flex; flex-direction: column; padding-block: 1.5rem; gap: 1.5rem; }
+  nav { width: 100%; border-bottom: 1px solid var(--rule); padding-bottom: .75rem; }
+  nav ol { columns: 2 13rem; margin-top: .25rem; }
+  nav li { break-inside: avoid; }
+  nav a { padding-block: .25rem; }
+  td, th { font-size: .92rem; padding: .45rem .3rem; }
+  header .wrap { gap: .5rem; flex-wrap: wrap; }
+}
+@media print {
+  :root { color-scheme: light; --paper: white; --text: black; --title: black; --muted: black; --link: black; --tint: white; --example: white; }
+  header { background: white; color: black; }
+  .mark, .skip, nav, footer { display: none; }
+  .wrap, main { width: auto; max-width: none; }
+  .layout { display: block; padding: 0; }
+  h1, h2, h3 { break-after: avoid; }
+  aside, tr, li, .makers { break-inside: avoid; }
+  aside, .sample { border: 1px solid; }
+}

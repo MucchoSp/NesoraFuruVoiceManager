@@ -38,7 +38,7 @@ void AddVoice(VoiceCatalog& catalog, Character& character, const fs::path& folde
     std::ifstream file(folder / "voice.json", std::ios::binary);
     const auto data = file ? nlohmann::json::parse(file, nullptr, false) : nlohmann::json{};
     if (!data.is_object()) {
-        ++catalog.unreadable;
+        catalog.unreadable.push_back(folder / "voice.json");
         return;
     }
     auto name = Text(data, "name");
@@ -52,7 +52,8 @@ void AddVoice(VoiceCatalog& catalog, Character& character, const fs::path& folde
                                 name, Text(data, "version"), Text(data, "description"), Text(data, "ID"), format, false,
                                 Text(data, "styleName"), Text(data, "author"),
                                 sample == data.end() ? "" : Text(*sample, "text"),
-                                sample == data.end() ? "" : Text(*sample, "aques")});
+                                sample == data.end() ? "" : Text(*sample, "aques"),
+                                nesora::license::Read(data)});
 }
 }
 
@@ -62,27 +63,27 @@ VoiceCatalog ReadVoiceCatalog(const fs::path& root)
     for (const auto& entry : fs::directory_iterator(root / "voices")) {
         std::error_code ec;
         if (!entry.is_directory(ec)) {
-            if (ec) ++catalog.unreadable;
+            if (ec) catalog.unreadable.push_back(entry.path());
             continue;
         }
         Character character;
         character.folder = entry.path();
-        const auto before = catalog.unreadable;
+        const auto before = catalog.unreadable.size();
         const auto styles = entry.path() / "voices";
         if (fs::is_directory(styles, ec)) {
             for (fs::directory_iterator it(styles, ec), end; !ec && it != end; it.increment(ec)) {
                 std::error_code error;
                 if (it->is_directory(error))
                     AddVoice(catalog, character, it->path(), false);
-                else if (error) ++catalog.unreadable;
+                else if (error) catalog.unreadable.push_back(it->path());
             }
-            if (ec) ++catalog.unreadable;
-        }
+            if (ec) catalog.unreadable.push_back(styles);
+        } else if (ec && ec != std::errc::no_such_file_or_directory) catalog.unreadable.push_back(styles);
         if (fs::is_regular_file(entry.path() / "voice.json", ec))
             AddVoice(catalog, character, entry.path(), true);
 
         if (character.voices.empty()) {
-            if (before == catalog.unreadable) ++catalog.unreadable;
+            if (before == catalog.unreadable.size()) catalog.unreadable.push_back(entry.path());
             continue;
         }
         std::sort(character.voices.begin(), character.voices.end(), [](const auto& a, const auto& b) {
@@ -109,6 +110,7 @@ VoiceCatalog ReadVoiceCatalog(const fs::path& root)
             character.author = Text(data, "author");
             character.version = Text(data, "version");
             character.copyright = Text(data, "copyright");
+            character.license = nesora::license::Read(data);
             character.parentName = Text(data, "parentCharacterName");
             if (auto details = data.find("profile"); details != data.end()) {
                 const auto age = details->find("age");

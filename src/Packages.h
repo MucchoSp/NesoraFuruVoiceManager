@@ -9,11 +9,17 @@
 namespace packages {
 using Path = std::filesystem::path;
 
+// Shared Windows ZIP path checks for software packages and character archives.
+std::string ArchiveKey(const std::string& name);
+Path ArchiveTarget(const Path& root, const std::string& relative);
+
 struct Item {
     std::string slot, name, version, status, details;
     bool engine = false;
     bool managed = false;
     bool compatible = false;
+    Path folder;
+    bool filesChecked = false;
 };
 
 struct EngineDefaults {

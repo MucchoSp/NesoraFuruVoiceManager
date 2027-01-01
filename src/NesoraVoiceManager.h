@@ -13,7 +13,10 @@ public:
 class NesoraVoiceManagerFrame : public wxFrame
 {
 public:
-    NesoraVoiceManagerFrame();
+    explicit NesoraVoiceManagerFrame(bool openingCharacter = false);
+#ifdef __WXMSW__
+    void ImportCharacter(const wxString& file = {});
+#endif
 
 private:
     void ChooseFolder();
@@ -28,6 +31,11 @@ private:
     void FilterCharacters();
     void ShowCharacter();
     void ShowSelection();
+    void ShowTerms(bool individual);
+#ifdef __WXMSW__
+    void ExportCharacter();
+    void ConfigureVoiceAssociation();
+#endif
     const VoiceInfo* SelectedVoice() const;
     void OpenEditor(bool prosody);
 

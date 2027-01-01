@@ -19,7 +19,7 @@ function(nesora_packages kind binary)
     if(kind STREQUAL "engine")
         set(NESORA_DICTIONARY_DIR "$ENV{NESORA_DICTIONARY_DIR}" CACHE PATH
             "Path to open_jtalk_dic_utf_8-1.11 (required only to package the dictionary)")
-        set(NESORA_DICTIONARY_VERSION "1.0.0" CACHE STRING "Release version of the dictionary ZIP")
+        set(NESORA_DICTIONARY_VERSION "1.0.2" CACHE STRING "Release version of the dictionary ZIP")
         add_custom_target(nesora-package-dictionary
             COMMAND ${common} --id dictionary --version "${NESORA_DICTIONARY_VERSION}"
                     --dictionary-dir "${NESORA_DICTIONARY_DIR}"

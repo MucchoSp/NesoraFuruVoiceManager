@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Assemble previously built ZIPs into a format-1 Windows x64 distribution."""
 import argparse
+from contextlib import nullcontext
 import hashlib
 import io
 import json
@@ -13,6 +14,10 @@ import tempfile
 from zipfile import BadZipFile, ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "shared/tools"))
+import nesora_notices as notices
+import nesora_privacy as privacy
+
 KINDS = ("manager", "voice-maker", "prosody-maker", "engine", "dictionary")
 APPS = {
     "manager": "NesoraVoiceManager.exe",
@@ -30,16 +35,8 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        require(key not in result, f"Duplicate JSON key: {key}")
-        result[key] = value
-    return result
-
-
 def parse(data):
-    return json.loads(data.decode("utf-8"), object_pairs_hook=unique_object)
+    return json.loads(data.decode("utf-8"), object_pairs_hook=privacy.unique_object)
 
 
 def digest(stream):
@@ -63,7 +60,7 @@ def engine_version(value):
 
 
 class Payload:
-    """Stream members to a staging ZIP. No input archive is extracted or executed."""
+    """Check member names and hashes, optionally streaming to a staging ZIP."""
     def __init__(self, archive):
         self.archive = archive
         self.paths = set()
@@ -83,9 +80,11 @@ class Payload:
         member.external_attr = 0x20
         sha = hashlib.sha256()
         size = 0
-        with self.archive.open(member, "w") as dest:
+        output = self.archive.open(member, "w") if self.archive is not None else nullcontext()
+        with output as dest:
             for block in iter(lambda: stream.read(1024 * 1024), b""):
-                dest.write(block)
+                if dest is not None:
+                    dest.write(block)
                 sha.update(block)
                 size += len(block)
         if expected is not None:
@@ -100,8 +99,9 @@ def check_files(kind, slot, paths):
     if kind in APPS:
         required.add(APPS[kind])
     if kind == "manager":
-        required.update(("README.txt", "docs/file-formats.md"))
-        allowed.update(p for p in paths if p.startswith("docs/"))
+        required.add("README.txt")
+        require(not any(p.startswith("docs/") for p in paths),
+                "Rebuild the manager ZIP without docs/ before creating the bundle")
     if kind == "voice-maker":
         controls = {p for p in paths if re.fullmatch(r"applications/VoiceMaker/abstract-controls/[^/]+\.json", p)}
         require(controls, "VoiceMaker has no standard controls")
@@ -155,6 +155,16 @@ def add_package(payload, kind, path):
             require(len(files) == len(meta["files"]) == len(names) - 1 and
                     set(files) == set(names) - {record}, f"Incorrect file list: {path}")
             check_files(kind, slot, set(files))
+            notices.verify(archive, kind, slot, version)
+            reviewed = notices.expected_files(kind, slot, version)
+            require(all(not n.startswith("licenses/") or n in reviewed for n in names),
+                    f"Unreviewed license document in {kind}")
+            privacy.check_package(archive)
+            # The initial set is a bundle snapshot. Updates own only their slot.
+            if kind == "manager":
+                for name in notices.POLICY_FILES:
+                    with archive.open(f"licenses/{slot}/{name}") as stream:
+                        payload.add("licenses/" + name, stream)
             for entry in sorted(archive.infolist(), key=lambda e: e.filename):
                 require(not stat.S_ISLNK(entry.external_attr >> 16) and entry.filename == entry.orig_filename,
                         f"Invalid entry: {entry.filename}")
@@ -162,7 +172,7 @@ def add_package(payload, kind, path):
                     payload.add(entry.filename, stream, files.get(entry.filename))
             if kind == "engine":
                 meta["manifest"] = parse(archive.read(f"nesora/{version}/manifest.json"))
-    return item, meta
+    return item, meta, slot
 
 
 def check_requirements(parts):
@@ -188,6 +198,28 @@ def check_requirements(parts):
                 f"Unsatisfied preview requirements: {kind}")
 
 
+def character_terms(data, prefix, documents):
+    """Resolve a declaration only against documents explicitly selected for this release."""
+    info = data.get("license", {})
+    require(isinstance(info, dict), f"Invalid license object: {prefix}")
+    for key in ("name", "version", "file", "url"):
+        value = info.get(key, "")
+        require(isinstance(value, str) and not re.search(r"[\0\r\n]", value),
+                f"Invalid license.{key}: {prefix}")
+    url = info.get("url")
+    if url:
+        require(re.fullmatch(r'https?://[^/\\?#@\s:"<>]+(:[0-9]{1,5})?([/?#][^\s\\"<>]*)?', url, re.I),
+                f"Invalid license.url: {prefix}")
+    name = info.get("file")
+    if not name:
+        return None
+    check_path(name)
+    require(re.fullmatch(r"(?:README|LICENSE|COPYING|[^/]+\.(?:txt|md))", name, re.I),
+            f"Invalid license.file: {prefix}{name}")
+    require(prefix + name in documents, f"Add license.file to documents: {prefix}{name}")
+    return prefix + name
+
+
 def character_files(voices, selection, engine):
     """Copy only selected styles, referenced artwork and explicitly listed documents."""
     require(selection, "Select initial characters in the bundle inputs")
@@ -203,6 +235,9 @@ def character_files(voices, selection, engine):
     for character in selection:
         folder = character["folder"]
         check_path(folder)
+        require(not privacy.check(folder, "character folder"), "Review character folder name")
+        reviews = character.get("reviewedContacts", {})
+        require(isinstance(reviews, dict), "Invalid reviewedContacts")
         require("/" not in folder, f"Invalid character folder: {folder}")
         base = voices / folder
         require(base.resolve().parent == voices.resolve(), f"External character: {folder}")
@@ -214,15 +249,27 @@ def character_files(voices, selection, engine):
                     f"Missing or external character file: {path}")
             data = path.read_bytes()
             require(data, f"Empty file: {path}")
+            if relative.lower().endswith((".png", ".jpg", ".jpeg")):
+                cleaned = privacy.clean_image(data, relative)
+                if cleaned != data:
+                    print(f"Removed artwork metadata from {relative}. Check orientation and credits.")
+                data = cleaned
+                value = ""
+            elif relative.endswith(".json"):
+                value = parse(data)
+            else:
+                value = data.decode("utf-8-sig")
+            privacy.check_character(relative, data, value, reviews)
             files[f"voices/{folder}/{relative}"] = data
-            return data
+            return value
 
-        profile = parse(read_file("profile.json"))
+        profile = read_file("profile.json")
         register(profile, 1, folder)
-        for doc in character["documents"]:
-            require(re.fullmatch(r"(?:resources/)?(?:README|LICENSE|COPYING)(?:\.md|\.txt)?", doc, re.I),
-                    f"Invalid character document: {doc}")
-            read_file(doc)
+        documents = character["documents"]
+        terms = {"TERMS-OF-USE.txt"}
+        declared = character_terms(profile, "", documents)
+        if declared:
+            terms.add(declared)
         for asset in profile.get("resources", {}).values():
             require(re.fullmatch(r"resources/.+\.(png|jpe?g)", asset, re.I), f"Invalid artwork: {asset}")
             read_file(asset)
@@ -231,15 +278,26 @@ def character_files(voices, selection, engine):
             check_path(style)
             require("/" not in style, f"Invalid style folder: {style}")
             prefix = f"voices/{style}/"
-            voice = parse(read_file(prefix + "voice.json"))
+            voice = read_file(prefix + "voice.json")
             register(voice, 2, folder + "/" + style)
+            terms.add(prefix + "TERMS-OF-USE.txt")
+            declared = character_terms(voice, prefix, documents)
+            if declared:
+                terms.add(declared)
             style_ids.add(voice["ID"])
             minimum = voice.get("engine", {}).get("minimumVersion")
             if minimum:
                 require(engine_version(engine) >= engine_version(minimum), f"Engine too old: {style}")
-            rules = parse(read_file(prefix + "prosody.json"))
+            rules = read_file(prefix + "prosody.json")
             require(rules["formatVersion"] == 1 and rules["type"] == "rule", f"Invalid prosody: {style}")
         require(profile["defaultVoiceId"] in style_ids, f"Missing default style: {folder}")
+        for doc in documents:
+            require(doc in terms or
+                    re.fullmatch(r"(?:resources/)?(?:README|LICENSE|COPYING)(?:\.md|\.txt)?", doc, re.I),
+                    f"Invalid character document: {doc}")
+            text = read_file(doc)
+            if doc in terms:
+                require(text.strip() and "\0" not in text, f"Invalid character terms: {doc}")
     return files
 
 
@@ -251,6 +309,7 @@ def publish(work, output, names):
             old = work / ("old-" + name)
             require(not dest.is_symlink() and (not dest.exists() or dest.is_file()), f"Invalid output: {dest}")
             if dest.exists():
+                old.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(dest, old)
             previous.append((dest, old))
             os.replace(work / name, dest)
@@ -277,15 +336,19 @@ def build(inputs, voices, output, archives=None):
         with ZipFile(work / filename, "w") as archive:
             payload = Payload(archive)
             parts = {}
+            sections = []
             for kind in KINDS:
                 path = Path(recipe["archives"][kind])
                 path = archives / path.name if archives else ROOT / path
-                item, parts[kind] = add_package(payload, kind, path)
+                item, parts[kind], slot = add_package(payload, kind, path)
+                sections.append((kind, slot, item["version"]))
                 bundle["packages"].append(item)
                 print(f"Verified {path.name}")
             require(len({i["archive"].lower() for i in bundle["packages"]}) == len(KINDS),
                     "Duplicate ZIP names")
             check_requirements(parts)
+            notices_text = notices.full_index(sections)
+            payload.add("licenses/" + notices.INDEX, io.BytesIO(notices_text))
             voices_data = character_files(voices, recipe["characters"], parts["engine"]["version"])
             for name, data in sorted(voices_data.items()):
                 payload.add(name, io.BytesIO(data))
@@ -293,8 +356,15 @@ def build(inputs, voices, output, archives=None):
             (work / "bundle.json").write_bytes(record)
             payload.add("bundle.json", io.BytesIO(record))
         with ZipFile(work / filename) as result:
-            require(result.testzip() is None and result.read("NesoraFuru/bundle.json") == record,
+            require(result.testzip() is None and result.read("NesoraFuru/bundle.json") == record and
+                    result.read("NesoraFuru/licenses/" + notices.INDEX) == notices_text,
                     "Bundle verification failed")
+            for kind, slot, package_version in sections:
+                notices.verify(result, kind, slot, package_version, "NesoraFuru/")
+            for name in notices.POLICY_FILES:
+                require(result.read(f"NesoraFuru/licenses/{name}") ==
+                        result.read(f"NesoraFuru/licenses/manager/{name}"),
+                        f"Bundle policy mismatch: {name}")
         with (work / filename).open("rb") as stream:
             checksum = digest(stream)
         (work / (filename + ".sha256")).write_bytes(f"{checksum}  {filename}\n".encode("ascii"))

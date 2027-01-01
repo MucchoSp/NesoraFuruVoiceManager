@@ -75,9 +75,18 @@ with tempfile.TemporaryDirectory() as d:
     root = Path(d) / "音諳 テスト"
     archive = Path(d) / "更新.zip"
     root.mkdir()
-    protected = {"bundle.json": b"first", "voices/a/style/voice.json": b"user",
-                 ".deleted-styles/a": b"saved", ".deleted-characters/a": b"saved",
-                 "applications/ProsodyMaker/custom.txt": b"extra"}
+    protected = {
+        "bundle.json": b"first", "voices/a/style/voice.json": b"user",
+        ".deleted-styles/a": b"saved", ".deleted-characters/a": b"saved",
+        "applications/ProsodyMaker/custom.txt": b"extra",
+        "voices/fixture/profile.json": b'{"defaultVoiceId":"custom"}',
+        "voices/fixture/voices/default/voice.json": b'{"ID":"custom"}',
+        "voices/fixture/voices/default/prosody.json": b'{"pitch":{"baseHz":311}}',
+        "voices/fixture/resources/icon.png": b"portrait",
+        "voices/fixture/TERMS.txt": b"creator terms",
+        ".deleted-characters/b/files/profile.json": b"archived character",
+        ".deleted-styles/b/files/voice.json": b"archived style",
+    }
     for name, data in protected.items():
         (root / name).parent.mkdir(exist_ok=True, parents=True)
         (root / name).write_bytes(data)

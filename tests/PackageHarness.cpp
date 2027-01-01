@@ -1,4 +1,5 @@
 #include "Packages.h"
+#include "Diagnostics.h"
 #include "Updates.h"
 #include <NesoraEngineSelection.h>
 #include <iostream>
@@ -15,6 +16,19 @@ int wmain(int argc, wchar_t** argv)
                 if (status.empty()) return 2;
                 std::ofstream("restarted.txt") << status;
             }
+            return 0;
+        }
+        if ((argc == 3 || argc == 4) && std::wstring(argv[2]) == L"environment") {
+            std::cout << (argc == 3 ? diagnostics::EnvironmentInfo(argv[1]) :
+                          diagnostics::EnvironmentInfo(argv[1], argv[3])) << "\n";
+            return 0;
+        }
+        if (argc == 5 && std::wstring(argv[2]) == L"diagnose") {
+            auto out = nlohmann::json::object();
+            for (const auto& row : diagnostics::Inspect(argv[1], argv[3], argv[4]))
+                out[row.name] = {{"warning", row.state == diagnostics::State::Warning},
+                                 {"summary", row.summary}, {"details", row.details}};
+            std::cout << out.dump() << "\n";
             return 0;
         }
         if (argc >= 3 && std::wstring(argv[2]) == L"updates") {

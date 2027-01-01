@@ -1,4 +1,5 @@
 #pragma once
+#include <NesoraDataLicense.h>
 
 #include <filesystem>
 #include <string>
@@ -15,6 +16,7 @@ struct VoiceInfo {
     bool duplicateId = false;
     std::string styleName, author;
     std::string sampleText, sampleAques;
+    nesora::license::Info license;
 
     std::string Label() const {
         if (!styleName.empty()) return styleName;
@@ -35,11 +37,12 @@ struct Character {
     std::string author, version, age, parentName, copyright;
     std::filesystem::path icon, portrait;
     bool duplicateId = false;
+    nesora::license::Info license;
 };
 
 struct VoiceCatalog {
     std::vector<Character> characters;
-    std::size_t unreadable = 0;
+    std::vector<std::filesystem::path> unreadable;
 };
 
 VoiceCatalog ReadVoiceCatalog(const std::filesystem::path& root);

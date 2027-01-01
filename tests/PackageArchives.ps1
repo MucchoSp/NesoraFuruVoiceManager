@@ -1,9 +1,22 @@
 # Validate the individual release artifacts against the format-1 schema.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string[]] $Archive
+    [Parameter(Mandatory, ParameterSetName='Files')][string[]] $Archive,
+    [Parameter(Mandatory, ParameterSetName='Candidate')][string] $Candidate
 )
 $ErrorActionPreference = 'Stop'
+if ($PSCmdlet.ParameterSetName -eq 'Candidate') {
+    $Archive = @(Get-ChildItem -LiteralPath (Join-Path $Candidate 'dist') -File -Filter '*.zip' |
+        ForEach-Object { $_.FullName })
+    if (!$Archive.Count) { throw 'No individual ZIPs in candidate' }
+    $bundle = Join-Path $Candidate 'bundle/bundle.json'
+    if (Test-Path -LiteralPath $bundle) {
+        $bundleSchema = Join-Path $PSScriptRoot '../docs/packages/bundle.schema.json'
+        if (!(Test-Json -Json (Get-Content -Raw -LiteralPath $bundle) -SchemaFile $bundleSchema)) {
+            throw 'Invalid bundle.json'
+        }
+    }
+}
 $schema = Join-Path $PSScriptRoot '../docs/packages/package.schema.json'
 $owned = @{}
 function Assert-Package([bool] $Condition, [string] $Message) {

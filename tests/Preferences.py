@@ -63,16 +63,25 @@ def launch(root, slot, title, document):
             proc.wait(timeout=5)
 
 
-def command(frame, menu_index, label):
+def menu_entry(frame, menu_index, label):
     menu = w.HANDLE(user.GetSubMenu(w.HANDLE(user.GetMenu(frame)), menu_index))
     user.SendMessageW(frame, 0x117, menu, menu_index)
     for i in range(user.GetMenuItemCount(menu)):
         buf = c.create_unicode_buffer(100)
         user.GetMenuStringW(menu, i, buf, len(buf), 0x400)
         if buf.value == label:
-            user.SendMessageW(frame, 0x111, user.GetMenuItemID(menu, i) & 65535, 0)
-            return
+            return menu, i
     raise ValueError(label)
+
+
+def command(frame, menu_index, label):
+    menu, i = menu_entry(frame, menu_index, label)
+    user.SendMessageW(frame, 0x111, user.GetMenuItemID(menu, i) & 65535, 0)
+
+
+def enabled(frame, menu_index, label):
+    menu, i = menu_entry(frame, menu_index, label)
+    return not (user.GetMenuState(menu, i, 0x400) & 3)
 
 
 def field(frame, value):
@@ -97,10 +106,11 @@ def bounds(frame):
     return r.left, r.top, r.right - r.left, r.bottom - r.top
 
 
-def check_character_search(frame):
+def check_character_search(frame, root):
     # wxSearchCtrl wraps a single-line Edit. The preview uses a multiline RichEdit.
     command(frame, 0, "キャラクターを検索\tCtrl+F")
     inputs = []
+    modes = []
 
     @callback
     def find_edit(hwnd, _):
@@ -109,6 +119,8 @@ def check_character_search(frame):
         user.GetClassNameW(handle, name, len(name))
         if name.value == "Edit" and not user.GetWindowLongW(handle, -16) & 0x800:
             inputs.append(handle)
+        if name.value == "ComboBox":
+            modes.append(handle)
         return True
 
     user.EnumChildWindows(frame, find_edit, 0)
@@ -118,6 +130,11 @@ def check_character_search(frame):
         user.SendMessageW(inputs[0], 12, 0, c.c_wchar_p(text))
 
     search("該当しない名前")
+    assert enabled(frame, 0, "voices フォルダーを開く")
+    assert not enabled(frame, 1, "キャラクターフォルダーを開く")
+    assert not enabled(frame, 2, "話し方フォルダーのパスをコピー")
+    assert not enabled(frame, 1, "キャラクターIDをコピー")
+    assert not enabled(frame, 2, "声のIDをコピー")
     for button in ("声制作器で開く", "韻律制作器で開く", "詳細…", "編集…", "読み上げ", "停止"):
         assert not user.IsWindowEnabled(field(frame, button)), button
     search("音諳詞音")
@@ -125,6 +142,12 @@ def check_character_search(frame):
     search("ネソラ　ユラ")
     field(frame, "音諳 ゆら")
     field(frame, "ねそら ゆら")
+    assert enabled(frame, 1, "キャラクターフォルダーのパスをコピー")
+    assert enabled(frame, 2, "話し方フォルダーを開く")
+    assert enabled(frame, 1, "キャラクターIDをコピー")
+    assert enabled(frame, 2, "声のIDをコピー")
+    assert not enabled(frame, 1, "削除したキャラクターの退避先を開く")
+    assert not enabled(frame, 2, "削除した話し方の退避先を開く")
     sample = field(frame, "こんにちは。音諳ゆらです。")
     assert user.IsWindowEnabled(field(frame, "読み上げ"))
     user.SendMessageW(sample, 12, 0, c.c_wchar_p("   "))
@@ -133,8 +156,36 @@ def check_character_search(frame):
     field(frame, "こんにちは。音諳ゆらです。")
     assert user.IsWindowEnabled(field(frame, "読み上げ"))
     assert user.IsWindowEnabled(field(frame, "詳細…"))
+    assert len(modes) == 1
+    user.SendMessageW(sample, 12, 0, c.c_wchar_p("個人用の試聴文"))
+    user.SendMessageW(modes[0], 0x100, 40, 1)  # Down to AquesTalk
+    user.SendMessageW(sample, 12, 0, c.c_wchar_p("テ'スト"))
     command(frame, 0, "再読み込み\tCtrl+R")
     field(frame, "音諳 ゆら")
+    field(frame, "テ'スト")
+    user.SendMessageW(modes[0], 0x100, 38, 1)  # Up to normal text
+    field(frame, "個人用の試聴文")
+
+    # Simulate external changes in the private bundle copy.
+    voice = root / "voices/NesoraYura/voices/default/voice.json"
+    original = voice.read_bytes()
+    data = json.loads(original)
+    data["sampleText"]["text"] = "更新された試聴文"
+    voice.write_text(json.dumps(data), encoding="utf8")
+    user.SendMessageW(field(frame, "再読み込み"), 0xf5, 0, 0)
+    field(frame, "個人用の試聴文")
+    user.SendMessageW(field(frame, "試聴文に戻す"), 0xf5, 0, 0)
+    field(frame, "更新された試聴文")
+    user.SendMessageW(sample, 12, 0, c.c_wchar_p("個人用の試聴文"))
+    del data["ID"]
+    voice.write_text(json.dumps(data), encoding="utf8")
+    command(frame, 0, "再読み込み\tCtrl+R")
+    assert not enabled(frame, 2, "声のIDをコピー")
+    field(frame, "更新された試聴文")
+    voice.write_bytes(original)
+    command(frame, 0, "再読み込み\tCtrl+R")
+    field(frame, "こんにちは。音諳ゆらです。")
+    print("PASS ID availability, both drafts, new samples and replaced voice", flush=True)
     print("PASS empty result, name, reading and filtered reload", flush=True)
 
 
@@ -147,8 +198,17 @@ def check(root, config, slot, title, doc):
         if doc:
             user.SendMessageW(field(frame, "こんにちは。音諳です。"), 12, 0, c.c_wchar_p("個人用の試聴文"))
         else:
-            check_character_search(frame)
+            check_character_search(frame, root)
+            assert not enabled(frame, 3, "選択したパッケージのフォルダーを開く")
+            command(frame, 3, "アプリケーション一覧を表示")
+            assert not enabled(frame, 1, "キャラクターフォルダーを開く")
+            assert not enabled(frame, 1, "キャラクターIDをコピー")
+            assert not enabled(frame, 2, "声のIDをコピー")
+            assert enabled(frame, 3, "選択したパッケージのフォルダーを開く")
+            assert not enabled(frame, 3, "バックアップフォルダーを開く")
             command(frame, 3, "本体一覧を表示")
+            assert enabled(frame, 3, "選択したパッケージのフォルダーのパスをコピー")
+            print("PASS folder commands by current tab and search selection", flush=True)
     data = json.loads(path.read_bytes())
     assert data["version"] == 1 and not data["window"]["maximized"]
     assert "個人用" not in str(data)

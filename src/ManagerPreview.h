@@ -5,15 +5,22 @@
 #include <wx/wx.h>
 #include <wx/sound.h>
 #include <memory>
+#include <optional>
 
 // The process which loads the synthesis DLL never creates the manager frame.
-int RunManagerPreview(const wxString& request);
+int RunManagerPreview(const wxString& request, bool memory);
 
 class ManagerPreview final : public wxPanel {
 public:
     explicit ManagerPreview(wxWindow* parent);
     ~ManagerPreview() override;
     void Select(const VoiceInfo* voice);
+    struct Draft {
+        std::optional<wxString> edits[2];
+        long start = 0, end = 0;
+    };
+    Draft CaptureDraft() const;
+    void RestoreDraft(const Draft& draft);
     void Play();
     void Stop();
     bool Running() const;

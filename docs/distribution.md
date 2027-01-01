@@ -40,7 +40,6 @@ NesoraFuru/
 │        └─ prosody.json
 ├─ packages/                             個別パッケージの導入情報
 ├─ licenses/                             各部品のライセンス・同梱物の表記
-├─ docs/                                 操作説明とファイル仕様
 ├─ README.txt                            最初に読む案内
 └─ bundle.json                           初回配布時の組み合わせ
 ~~~
@@ -50,11 +49,13 @@ NesoraFuru/
 - 両制作器は同じルートの本体 DLL と辞書を利用する。制作器の隣に DLL を同梱しない。辞書は両制作器が現在の名前を直接参照しているため、新しい辞書のフォルダー名に切り替えるには制作器側の対応も必要。
 - 配布物を作る作業場所と普段使うインストール先を分ける。各リポジトリは自分が担当するファイルだけを空の出力先に並べ、全部入りの作成時は採用済みの個別 ZIP を空のフォルダーに集める。同じファイルを複数の ZIP が持っていたら生成を止める。初回用のキャラクターだけは別途選んで voices/ に加える。
 
+取扱説明書は[ホームページに掲載する原稿](../doc/documentation.md)として管理する。配布版には取扱説明書や開発用のファイル仕様を含めない。旧版の管理情報で使われる `docs/` は引き続き読み取れる。
+
 ## 個別パッケージと更新範囲
 
 | 単位 | 公開元 | 含めるもの | 更新時の扱い |
 | --- | --- | --- | --- |
-| マネージャー | [NesoraFuruVoiceManager](https://github.com/MucchoSp/NesoraFuruVoiceManager/releases) | ルートの EXE、初回案内、共通の説明書 | 0.7.0 以降は終了後に自動で交換・再起動 |
+| マネージャー | [NesoraFuruVoiceManager](https://github.com/MucchoSp/NesoraFuruVoiceManager/releases) | ルートの EXE、README、規約・ライセンス類 | 0.7.0 以降は終了後に自動で交換・再起動 |
 | 声制作器 | [NesoraFuruVoiceMaker](https://github.com/MucchoSp/NesoraFuruVoiceMaker/releases) | EXE と標準の編集定義（現状12件） | まとめて更新。自作・改変済みの定義は保持 |
 | 韻律制作器 | [NesoraFuruProsodyMaker](https://github.com/MucchoSp/NesoraFuruProsodyMaker/releases) | EXE。初期値はビルド時に埋め込み | 単独で交換。作成済みの prosody.json は対象外 |
 | 本体 | [NesoraFuru](https://github.com/MucchoSp/NesoraFuru/releases) | 1版分の DLL とその manifest.json | 版別に追加。旧版は残す。同じ版の内容を差し替えない |

@@ -1,6 +1,7 @@
 #include "CharacterStore.h"
 #include <chrono>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <stdexcept>
 
@@ -17,6 +18,117 @@ static void Write(const fs::path& file, const std::string& contents)
     std::ofstream stream(file);
     stream << contents;
     Expect(stream.good(), "fixture write");
+}
+
+enum class Outcome { Saved, Conflict, Rejected };
+
+// Start with two independent dialogs that have already read the same character.
+template<class A, class B>
+static bool Race(A left, B right, bool expectConflict = false)
+{
+    std::promise<void> start;
+    const auto gate = start.get_future().share();
+    auto run = [gate](auto action) {
+        gate.wait();
+        try { action(); return Outcome::Saved; }
+        catch (const CharacterStore::ProfileConflict&) { return Outcome::Conflict; }
+        catch (const std::runtime_error&) { return Outcome::Rejected; }
+    };
+    std::promise<void> ready;
+    auto first = std::async(std::launch::async, [&] {
+        ready.set_value();
+        return run(left);
+    });
+    ready.get_future().wait();
+    start.set_value();
+    const auto b = run(right);
+    const auto a = first.get();
+    Expect((a == Outcome::Saved) != (b == Outcome::Saved), "exactly one operation must succeed");
+    if (expectConflict)
+        Expect(a == Outcome::Conflict || b == Outcome::Conflict, "lost profile conflict notification");
+    return a == Outcome::Saved;
+}
+
+static void CheckConcurrentEdits(const fs::path& root)
+{
+    auto setup = [](const fs::path& work, bool hasDefault = true) {
+        const auto folder = work / "voices/test";
+        Write(folder / "profile.json", hasDefault ?
+              R"({"ID":"test","name":"元","defaultVoiceId":"A"})" : R"({"ID":"test","name":"元"})");
+        Write(folder / "voices/default/voice.json", R"({"formatVersion":2,"ID":"A"})");
+        Write(folder / "voices/other/voice.json", R"({"formatVersion":2,"ID":"B"})");
+        return ReadVoiceCatalog(work).characters.at(0);
+    };
+    for (int i = 0; i < 12; ++i) {
+        const auto work = root / std::to_string(i);
+        const auto original = setup(work);
+        CharacterStore a(work, &original), b(work, &original);
+        a.profile["name"] = "変更1";
+        b.profile["name"] = "変更2";
+        const bool first = Race([&] { a.Save(); }, [&] { b.Save(); }, true);
+        Expect(ReadVoiceCatalog(work).characters.at(0).name == (first ? "変更1" : "変更2") &&
+               a.profile.at("name") == "変更1" && b.profile.at("name") == "変更2", "profile and drafts");
+        for (bool hasDefault : {false, true}) {
+            const auto dir = work / (hasDefault ? "default" : "unset");
+            const auto owner = setup(dir, hasDefault);
+            CharacterStore x(dir, &owner), y(dir, &owner);
+            const bool removedA = Race([&] { x.RemoveStyle(owner.voices.at(0), hasDefault ? "B" : ""); },
+                                       [&] { y.RemoveStyle(owner.voices.at(1), ""); });
+            const auto after = ReadVoiceCatalog(dir).characters.at(0);
+            Expect(after.voices.size() == 1 && after.voices.front().id == (removedA ? "B" : "A") &&
+                   (hasDefault ? after.defaultVoiceId == after.voices.front().id : after.defaultVoiceId.empty()),
+                   "one remaining style, valid default");
+            int entries = 0;
+            for (const auto& entry : fs::directory_iterator(dir / ".deleted-styles")) {
+                ++entries;
+                const auto backup = nlohmann::json::parse(std::ifstream(entry.path() / "files/voice.json"));
+                const auto restore = nlohmann::json::parse(std::ifstream(entry.path() / "restore.json"));
+                Expect(backup.at("ID") == (removedA ? "A" : "B") &&
+                       restore.at("voiceId") == backup.at("ID"), "correct archived voice");
+            }
+            Expect(entries == 1, "one archive only");
+        }
+    }
+    const auto mixed = root / "mixed";
+    const auto original = setup(mixed);
+    CharacterStore editor(mixed, &original), remover(mixed, &original);
+    editor.profile["defaultVoiceId"] = "B";
+    const bool saved = Race([&] { editor.Save(); }, [&] { remover.RemoveStyle(original.voices.at(1), ""); });
+    const auto after = ReadVoiceCatalog(mixed).characters.at(0);
+    Expect(after.defaultVoiceId == (saved ? "B" : "A") && after.voices.size() == (saved ? 2 : 1),
+           "cannot select a removed default");
+    CharacterStore x(mixed, &after), y(mixed, &after);
+    Race([&] { x.AddStyle("同名"); }, [&] { y.AddStyle("同名"); });
+    Expect(ReadVoiceCatalog(mixed).characters.at(0).voices.size() == after.voices.size() + 1, "unique style");
+
+    const auto archive = root / "archive";
+    const auto source = setup(archive);
+    CharacterStore whole(archive, &source), add(archive, &source);
+    fs::path backup;
+    const bool moved = Race([&] { backup = whole.RemoveCharacter(); }, [&] { add.AddStyle("追加"); });
+    if (moved) {
+        Expect(!fs::exists(source.folder) && fs::is_regular_file(backup / "profile.json") &&
+               fs::is_regular_file(backup / "voices/default/voice.json") &&
+               fs::is_regular_file(backup / "voices/other/voice.json"), "no resurrection after archive");
+    } else {
+        Expect(ReadVoiceCatalog(archive).characters.at(0).voices.size() == 3, "stale archive must not hide new style");
+    }
+
+    const auto rollback = root / "rollback";
+    const auto owner = setup(rollback);
+    CharacterStore store(rollback, &owner);
+    // Fail profile validation after moving the style, then retry with the same store.
+    store.profile["name"] = "";
+    bool failed = false;
+    try { store.RemoveStyle(owner.voices.at(0), "B"); }
+    catch (const std::runtime_error&) { failed = true; }
+    const auto restored = ReadVoiceCatalog(rollback).characters.at(0);
+    Expect(failed && restored.voices.size() == 2 && restored.defaultVoiceId == "A" &&
+           store.profile.at("defaultVoiceId") == "A" && fs::is_empty(rollback / ".deleted-styles"),
+           "failed default change restores disk and in-memory default");
+    store.profile["name"] = owner.name;
+    store.RemoveStyle(owner.voices.at(0), "B");
+    Expect(ReadVoiceCatalog(rollback).characters.at(0).defaultVoiceId == "B", "retry after rollback");
 }
 
 int main()
@@ -45,7 +157,7 @@ int main()
         Write(root / "voices/C/profile.json", "null");
         Write(root / "voices/C/voices/default/voice.json", "{}");
         auto catalog = ReadVoiceCatalog(root);
-        Expect(catalog.characters.size() == 3 && catalog.unreadable == 1, "invalid voice isolation");
+        Expect(catalog.characters.size() == 3 && catalog.unreadable.size() == 1, "invalid voice isolation");
         auto& first = catalog.characters.at(0);
         Expect(first.name == "A" && first.description == "profile", "character metadata");
         Expect(first.voices.size() == 2 && first.voices.at(0).style == "default", "default first");
@@ -70,12 +182,17 @@ int main()
         fresh.profile["name"] = "新規";
         fresh.profile["reading"] = "しんき";
         fresh.profile["extension"] = {{"extra", true}};
+        fresh.profile["license"] = {{"name","共通規約"}, {"version","春版"}, {"file","TERMS-OF-USE.txt"},
+                                    {"url","https://example.org/規約"}, {"extra",1}};
         Write(root / "icon.png", "asset");
         fresh.images["icon"] = root / "icon.png";
         auto saved = fresh.Save();
         auto updated = ReadVoiceCatalog(isolated);
         const auto& created = updated.characters.at(0);
         Expect(created.id.size() == 32 && created.reading == "しんき", "new profile");
+        Expect(created.license.name == "共通規約" && created.license.version == "春版" &&
+               created.license.url == "https://example.org/規約" && created.license.file == "TERMS-OF-USE.txt" &&
+               created.voices.front().license.name.empty(), "profile license independent of style");
         Expect(created.voices.at(0).id != created.id && created.voices.at(0).id == created.defaultVoiceId, "new IDs");
         Expect(created.voices.at(0).format == VoiceInfo::Format::V2 && created.voices.at(0).styleName == "通常", "initial style");
         auto parse = [](const fs::path& path) { return nlohmann::json::parse(std::ifstream(path)); };
@@ -89,10 +206,13 @@ int main()
         Write(saved / "voices/alt/voice.json", R"({"formatVersion":2,"ID":"other","styleName":"小声"})");
         CharacterStore edit(isolated, &created), stale(isolated, &created);
         edit.profile["name"] = "編集";
+        nesora::license::Set(edit.profile, "url", "");
         edit.profile["defaultVoiceId"] = "other";
         edit.images["icon"].clear();
         edit.Save();
         auto edited = ReadVoiceCatalog(isolated).characters.at(0);
+        Expect(edited.license.url.empty() && parse(config).at("license").at("extra") == 1 &&
+               !parse(config).at("license").contains("url") && !initial.contains("license"), "license edit");
         Expect(edited.name == "編集" && edited.id == created.id && edited.voices.front().styleName == "小声", "edit");
         Expect(parse(config).at("extension").at("extra") && !parse(config).at("resources").contains("icon") &&
                fs::exists(image), "extensions and assets");
@@ -123,12 +243,17 @@ int main()
         customized["f0"] = 188.0;
         customized["version"] = "春の試作";
         customized["extension"] = 42;
+        customized["license"] = {{"name","話し方の規約"}, {"file","規約.txt"}, {"version","初版"}};
+        Write(base.folder / fs::u8path("規約.txt"), "terms");
         Write(base.folder / "voice.json", customized.dump());
         Write(base.folder / "prosody.json", R"({"type":"rule","version":1,"pitch":{"baseHz":222}})");
         const auto blank = stylesStore.AddStyle("やさしい");
         const auto copy = stylesStore.AddStyle("通常のコピー", &base);
         const auto createdStyle = parse(blank / "voice.json");
         const auto copied = parse(copy / "voice.json");
+        Expect(!createdStyle.contains("license") && copied.at("license") == customized.at("license") &&
+               fs::file_size(copy / fs::u8path("規約.txt")) == 5 && current().voices.front().license.name == "話し方の規約",
+               "duplicate style terms and retain metadata");
         Expect(createdStyle.at("author") == "作者" && createdStyle.at("name") == "話し方テスト" &&
                createdStyle.at("styleName") == "やさしい" && createdStyle.at("f0") != 188 &&
                parse(blank / "prosody.json") == rules, "new style");
@@ -175,6 +300,7 @@ int main()
         seed.profile["version"] = "夏版";
         seed.profile["reading"] = "もときゃら";
         seed.profile["extension"] = 17;
+        seed.profile["license"] = {{"file","LICENSE"}};
         seed.profile["resources"]["icon"] = "resources/a.png";
         auto src = seed.Save();
         Write(src / "resources/a.png", "original");
@@ -195,6 +321,7 @@ int main()
                rejected([&] { from.DuplicateCharacter("  "); }), "invalid character names");
         const auto clone = from.DuplicateCharacter("コピー");
         const auto cloneProfile = parse(clone / "profile.json");
+        Expect(cloneProfile.at("license") == seed.profile.at("license") && fs::exists(clone / "LICENSE"), "clone terms");
         const auto clonedDefault = parse(clone / "voices/default/voice.json");
         const auto clonedAlt = parse(clone / "voices/alt/voice.json");
         Expect(cloneProfile.at("ID") != originalCharacter.id && cloneProfile.at("name") == "コピー" &&
@@ -205,7 +332,7 @@ int main()
                clonedAlt.at("parentVoiceId") == "alternate" && clonedAlt.at("ID") == cloneProfile.at("defaultVoiceId") &&
                parse(clone / "voices/alt/prosody.json") == parse(src / "voices/alt/prosody.json"), "clone styles");
         auto both = ReadVoiceCatalog(home);
-        Expect(both.characters.size() == 2 && both.unreadable == 0, "complete clone only");
+        Expect(both.characters.size() == 2 && both.unreadable.empty(), "complete clone only");
         for (const auto& item : both.characters)
             for (const auto& voice : item.voices)
                 Expect(!voice.duplicateId && voice.id.size() && item.voices.front().style == "alt", "unique IDs and default");
@@ -244,6 +371,7 @@ int main()
             if (item.folder == separate) CharacterStore(home, &item).RemoveCharacter();
         const auto last = from.RemoveCharacter();
         Expect(ReadVoiceCatalog(home).characters.empty() && fs::exists(last / "LICENSE"), "archive last character");
+        CheckConcurrentEdits(root / "race");
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
         status = 1;

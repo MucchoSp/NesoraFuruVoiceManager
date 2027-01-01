@@ -1,11 +1,11 @@
 {
-  "version": "2026.12.21",
+  "version": "2026.12.32",
   "archives": {
-    "manager": "out/dist/NesoraFuruVoiceManager-0.17.0-win-x64.zip",
-    "voice-maker": "../NesoraFuruVoiceMaker/out/dist/NesoraFuruVoiceMaker-0.11.0-win-x64.zip",
-    "prosody-maker": "../NesoraFuruProsodyMaker/out/dist/NesoraFuruProsodyMaker-0.11.0-win-x64.zip",
+    "manager": "out/dist/NesoraFuruVoiceManager-0.22.0-win-x64.zip",
+    "voice-maker": "../NesoraFuruVoiceMaker/out/dist/NesoraFuruVoiceMaker-0.15.0-win-x64.zip",
+    "prosody-maker": "../NesoraFuruProsodyMaker/out/dist/NesoraFuruProsodyMaker-0.15.0-win-x64.zip",
     "engine": "out/dist/NesoraFuru-Engine-0-4.0.6.0-win-x64.zip",
-    "dictionary": "out/dist/NesoraFuru-Dictionary-open_jtalk_dic_utf_8-1.11-1.0.0.zip"
+    "dictionary": "out/dist/NesoraFuru-Dictionary-open_jtalk_dic_utf_8-1.11-1.0.2.zip"
   },
   "characters": [
     {

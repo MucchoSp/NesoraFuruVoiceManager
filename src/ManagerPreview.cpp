@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "ManagerPreview.h"
+#include <NesoraPreviewChannel.h>
 #include <NesoraTheme.h>
 #include <NesoraFeedback.h>
 #include <nlohmann/json.hpp>
@@ -32,9 +33,9 @@ int Duration(const std::string& wave)
 }
 }
 
-// A cancelled job still owns its files until the child has closed them.
-struct ManagerPreview::Job final : wxProcess {
+struct ManagerPreview::Job final : nesora::preview::Process {
     ManagerPreview* owner = nullptr;
+#ifndef _WIN32
     wxString request;
     ~Job() override { Cleanup(); }
     void Cleanup()
@@ -44,7 +45,7 @@ struct ManagerPreview::Job final : wxProcess {
         if (wxFileExists(request)) wxRemoveFile(request);
         if (wxFileExists(request + ".wav")) wxRemoveFile(request + ".wav");
     }
-
+#endif
     void OnTerminate(int, int status) override
     {
         std::unique_ptr<Job> release(this);
@@ -105,13 +106,18 @@ ManagerPreview::ManagerPreview(wxWindow* parent) : wxPanel(parent), timer_(this)
         Stop();
         UpdateControls();
     });
-    // Intercept before the native multiline edit inserts a newline on key-down.
-    input_->Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& e) {
-        if (e.GetModifiers() == wxMOD_NONE &&
-            (e.GetKeyCode() == WXK_RETURN || e.GetKeyCode() == WXK_NUMPAD_ENTER)) {
-            if (!e.IsAutoRepeat()) Play();
-        } else e.Skip();
-    });
+    // RichEdit handles Enter on key-down. Consume the corresponding character
+    // event too, but leave modified keys (including Shift+Enter) to the editor.
+    auto enter = [this](wxKeyEvent& e) {
+        if (e.GetModifiers() != wxMOD_NONE ||
+            (e.GetKeyCode() != WXK_RETURN && e.GetKeyCode() != WXK_NUMPAD_ENTER)) {
+            e.Skip();
+            return;
+        }
+        if (e.GetEventType() == wxEVT_KEY_DOWN && !e.IsAutoRepeat()) Play();
+    };
+    input_->Bind(wxEVT_KEY_DOWN, enter);
+    input_->Bind(wxEVT_CHAR, enter);
     play->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { Play(); });
     stop->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { Stop(); });
     Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
@@ -122,6 +128,30 @@ ManagerPreview::ManagerPreview(wxWindow* parent) : wxPanel(parent), timer_(this)
 }
 
 ManagerPreview::~ManagerPreview() { Stop(); }
+
+ManagerPreview::Draft ManagerPreview::CaptureDraft() const
+{
+    Draft draft;
+    // The active editor is committed to texts_ only when switching modes.
+    for (int i = 0; i < 2; ++i) {
+        const auto text = i == format_ ? input_->GetValue() : texts_[i];
+        if (text != samples_[i]) draft.edits[i] = text;
+    }
+    input_->GetSelection(&draft.start, &draft.end);
+    return draft;
+}
+
+void ManagerPreview::RestoreDraft(const Draft& draft)
+{
+    // Select() has already installed the new samples. Keep them as reset targets.
+    for (int i = 0; i < 2; ++i)
+        if (draft.edits[i]) texts_[i] = *draft.edits[i];
+    if (draft.edits[format_]) {
+        input_->ChangeValue(texts_[format_]);
+        input_->SetSelection(draft.start, draft.end);
+        UpdateControls();
+    }
+}
 
 void ManagerPreview::Select(const VoiceInfo* voice)
 {
@@ -159,8 +189,7 @@ void ManagerPreview::Stop()
     if (!Running()) return;
     if (job_) {
         job_->owner = nullptr;
-        wxLogNull quiet;
-        if (wxProcess::Kill(job_->GetPid(), wxSIGKILL) == wxKILL_OK) job_->Cleanup();
+        nesora::preview::Cancel(job_);
         job_ = nullptr;
     }
     if (sound_) {
@@ -185,6 +214,9 @@ void ManagerPreview::Play()
     auto job = std::make_unique<Job>();
     try {
         const auto data = nlohmann::json{{"folder", folder_.u8string()}, {"text", text}, {"aques", format_ == 1}}.dump();
+#ifdef _WIN32
+        job->Launch(data);
+#else
         wxFile file;
         std::random_device random;
         const auto name = wxString::Format("nesora-manager-%08x%08x.json", random(), random());
@@ -197,6 +229,7 @@ void ManagerPreview::Play()
         const wchar_t* args[] = {exe.wc_str(), L"--preview", job->request.wc_str(), nullptr};
         if (!wxExecute(args, wxEXEC_ASYNC | wxEXEC_HIDE_CONSOLE, job.get()))
             throw std::runtime_error("試聴用プロセスを起動できません。");
+#endif
         job->owner = this;
         job_ = job.release();
         UpdateControls();
@@ -211,6 +244,14 @@ void ManagerPreview::Finished(Job& job, int status)
     job_ = nullptr;
     wxString report;
     int duration = 0;
+#ifdef _WIN32
+    auto reply = job.Receive(status);
+    report = wxString::FromUTF8(reply.report);
+    if (!status && !report.empty() && reply.wave.size() <= 3000000) {
+        wave_ = std::move(reply.wave);
+        duration = Duration(wave_);
+    }
+#else
     {
         wxLogNull quiet;
         wxFile file(job.request);
@@ -224,6 +265,7 @@ void ManagerPreview::Finished(Job& job, int status)
             }
         }
     }
+#endif
     if (!duration) {
         wave_.clear();
         UpdateControls();

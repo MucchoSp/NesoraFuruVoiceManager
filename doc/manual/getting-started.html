@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>はじめにお読みください｜音諳ふる 取扱説明書</title>
+  <link rel="stylesheet" href="manual.css">
+</head>
+<body id="top">
+  <a class="skip" href="#main">手順へ移動</a>
+  <header>
+    <div class="wrap">
+      <span class="mark" aria-hidden="true"></span>
+      <strong>音諳ふる</strong> 取扱説明書
+      <span class="platform">Windows x64</span>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav aria-label="このページの目次">
+      <strong>このページの目次</strong>
+      <ol>
+        <li><a href="#start">起動する</a></li>
+        <li><a href="#preview">最初の声を聴く</a></li>
+        <li><a href="#packages">単体版の準備・更新</a></li>
+        <li><a href="#characters">キャラクターを増やす</a></li>
+        <li><a href="#edit">声と韻律を編集する</a></li>
+        <li><a href="#help">困ったときは</a></li>
+      </ol>
+    </nav>
+    <main id="main">
+      <h1>はじめにお読みください</h1>
+      <p class="lead">まずはボイスマネージャーで、好きなキャラクターに短い文を読んでもらいましょう。全部入り版なら、追加のダウンロードは不要です。</p>
+      <section id="start">
+        <h2>起動する</h2>
+        <ol class="steps">
+          <li>ダウンロードした ZIP を右クリックし、<strong>「すべて展開」</strong>を選びます。書き込みができる新しいフォルダーを指定してください。</li>
+          <li>展開先を開きます。全部入り版では、中にある <code>NesoraFuru</code> フォルダーを開きます。</li>
+          <li><strong><code>NesoraVoiceManager.exe</code></strong> をダブルクリックします。「音諳零号機四型 ボイスマネージャー」が開きます。</li>
+        </ol>
+        <aside>
+          <strong>ボイスマネージャー単体版をお使いの方へ</strong>
+          <p>単体版には本体・辞書・キャラクター・制作器が含まれません。先に<a href="#packages">本体と辞書を導入</a>し、<a href="#characters">キャラクターを追加または作成</a>してください。</p>
+        </aside>
+        <p>すでにお使いの方は、使用中のフォルダーへの上書き展開を避け、<a href="#packages">個別に更新</a>してください。</p>
+      </section>
+      <section id="preview">
+        <h2>最初の声を聴く</h2>
+        <ol class="steps">
+          <li><strong>「キャラクター」タブ</strong>で、左の一覧からキャラクターを選びます。隣の「話し方」から一つ選びます。</li>
+          <li>一覧の下の<strong>「試聴」</strong>で「通常文」を選び、次の文を入力します。
+            <p class="sample">こんにちは。今日はいい天気ですね。</p>
+          </li>
+          <li><strong>「読み上げ」</strong>を押します。選んだ声で文が聞こえたら、試聴は成功です。途中で止めるときは「停止」を押します。</li>
+        </ol>
+        <ul class="keys" aria-label="キャラクタータブでのキー操作">
+          <li><kbd>F5</kbd> 読み上げ</li>
+          <li><kbd>Esc</kbd> 停止</li>
+          <li><kbd>Shift</kbd> + <kbd>Enter</kbd> 試聴欄で改行</li>
+        </ul>
+        <p>試聴欄では <kbd>Enter</kbd> でも読み上げます。ここで入力した文は保存されません。「試聴文に戻す」で登録された文や例文に戻せます。</p>
+        <p><a href="#help">キャラクターが表示されない、声が聞こえないとき</a></p>
+      </section>
+      <section id="packages">
+        <h2>単体版の準備・更新</h2>
+        <p>試聴に必要なのは音諳本体と Open JTalk 辞書です。次の表で導入先のタブを確認し、必要なものを一つずつ導入します。</p>
+        <table>
+          <thead><tr><th scope="col">導入するもの</th><th scope="col">開くタブ</th><th scope="col">用途</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">音諳本体</th><td>本体</td><td>音声の合成</td></tr>
+            <tr><th scope="row">Open JTalk 辞書</th><td>アプリケーション</td><td>文章の読みの解析</td></tr>
+            <tr><th scope="row">声制作器・韻律制作器</th><td>アプリケーション</td><td>話し方の編集</td></tr>
+          </tbody>
+        </table>
+        <h3>個別 ZIP を持っている場合</h3>
+        <p><strong>「ZIPから導入・更新…」</strong>で、対象の個別 ZIP を展開せずに選びます。配布元、導入先、変更内容を確認し、更新対象の制作器を閉じてから「導入・更新」を押します。</p>
+        <h3>インターネットから取得する場合</h3>
+        <p><strong>「更新を確認…」</strong>で GitHub のリリースを確認します。対象を選び「導入・更新…」でファイルを取得し、変更内容を確認して「導入」または「更新」を押します。</p>
+        <p>どちらの方法でも、マネージャー自身を更新するときは、ほかのマネージャーを閉じて「更新して再起動」を押します。</p>
+        <p>準備ができたら、<a href="#characters">キャラクターを用意</a>して<a href="#preview">試聴</a>しましょう。</p>
+      </section>
+      <section id="characters">
+        <h2>キャラクターを増やす</h2>
+        <h3>作者から入手したファイルを追加する</h3>
+        <ol class="steps">
+          <li><strong>「ファイル」→「キャラクターを追加…」</strong>を選びます。</li>
+          <li>作者から入手した <code>.nsvoice</code> またはキャラクター用 ZIP を展開せずに開きます。</li>
+          <li>作者、話し方、利用条件、追加先を確認して「追加」を押します。追加したキャラクターを選んで<a href="#preview">声を聴いてみましょう</a>。</li>
+        </ol>
+        <p>キャラクターはオンライン更新の対象外です。同じキャラクター ID や声 ID が登録済みの場合、上書きはできません。更新方法は各作者の配布ページで確認してください。</p>
+        <h3>.nsvoice をダブルクリックで開くには</h3>
+        <p>「ファイル」→「.nsvoice の関連付け…」→「登録して設定を開く」を選びます。Windows の「既定のアプリ」で <code>.nsvoice</code> を検索し、ボイスマネージャーを選びます。通常の ZIP の関連付けは変わりません。導入先を移動したら、新しい場所で再登録してください。</p>
+        <h3>自分で作る</h3>
+        <p>「キャラクター」メニューの「新規作成…」を選び、名前を入力して「作成」を押します。最初の話し方には声と韻律が用意されるので、そのまま<a href="#preview">試聴</a>できます。</p>
+        <aside>
+          <strong>作品に使う前に</strong>
+          <p>「プロフィール」の「利用規約…」で、キャラクターの共通規約と話し方の個別規約を切り替えて確認します。未設定のときは付属文書や作者の案内も確認してください。音諳の利用規約・利用ガイドラインは各アプリの「ヘルプ」から開けます。</p>
+        </aside>
+      </section>
+      <section id="edit">
+        <h2>声と韻律を編集する</h2>
+        <p>元の話し方を残したいときは、話し方を選び、「話し方」メニューの「複製…」で別の名前を付けます。編集する方を選んで、目的に合う制作器を開きます。</p>
+        <dl class="makers">
+          <div><dt>声制作器で開く</dt><dd>声質を調整します。</dd></div>
+          <div><dt>韻律制作器で開く</dt><dd>音の高さや長さを調整します。</dd></div>
+        </dl>
+        <p>制作器で変更を保存したら、マネージャーの「再読み込み」を押し、同じ文で聞き比べてみましょう。</p>
+        <aside>
+          <strong>バックアップは voices ごと</strong>
+          <p>アプリを閉じ、導入先の <code>voices</code> フォルダー全体を別の場所にコピーします。アプリの更新時に作られる <code>.package-backups</code> にキャラクターは含まれません。</p>
+        </aside>
+      </section>
+      <section id="help">
+        <h2>困ったときは</h2>
+        <h3>キャラクターが表示されない</h3>
+        <p>検索欄を空にして「再読み込み」を押します。別の場所にデータがあるときは「フォルダーを開く…」で、<code>voices</code> が入っている親フォルダーを選んでください。単体版では<a href="#characters">キャラクターを追加または作成</a>します。</p>
+        <h3>声が聞こえない</h3>
+        <p>Windows の音量と出力先を確認し、話し方を選び直して「通常文」で短い文を試します。本体や辞書のエラーが出たら、<a href="#packages">それぞれのタブ</a>で導入状況を確認します。声によっては対応する版の本体が必要です。</p>
+        <h3>削除したデータを戻したい</h3>
+        <p>キャラクターは <code>.deleted-characters</code>、話し方は <code>.deleted-styles</code> に退避されています。復元前にアプリを閉じ、<code>voices</code> と退避先を別の場所にコピーしてください。</p>
+        <p>退避先の各フォルダーにある <code>restore.json</code> を開き、<code>originalFolder</code> で元の場所を確認します。キャラクターは <code>files</code> フォルダーごと元の名前で、話し方は <code>files</code> の中身を元の場所に戻します。同名のデータがある場合は上書きせず、作業を止めてください。復元後はマネージャーで「再読み込み」を押します。</p>
+        <h3>本体のバージョンを選びたい</h3>
+        <p>「本体」タブで使用する版を選び、「既定に設定…」を押します。試聴では声の推奨版、既定版、互換性のある最新版の順に選びます。「自動選択に戻す…」で指定を解除できます。</p>
+        <h3>アプリを以前の状態に戻したい</h3>
+        <p>「アプリケーション」または「本体」で対象を選び、「履歴から復元…」でバックアップを指定します。「修復…」では同じ版の個別 ZIP や正常なバックアップから配布時の状態に戻せます。</p>
+        <h3>試聴文や設定をリセットしたい</h3>
+        <p>制作器で「試聴」→「試聴文を次回も使う」をオンにすると、通常文と AquesTalk 記法の試聴文が設定に平文で保存されます。オフにして終了すると、保存した試聴文を設定から除けます。</p>
+        <p>アプリの設定全体を初期化するときは、すべてのアプリを閉じてから、エクスプローラーで <code>%LOCALAPPDATA%\Nesora\NesoraFuru</code> を開きます。導入先の <code>packages</code> にある同名ファイルは配布管理用です。変更しないでください。</p>
+        <p>設定フォルダーから対象のファイルだけを別の場所に移し、アプリを起動します。マネージャーは <code>manager.json</code>、声制作器は <code>voice-maker.json</code>、韻律制作器は <code>prosody-maker.json</code> です。</p>
+      </section>
+      <footer><a href="#top">ページの先頭へ戻る ↑</a></footer>
+    </main>
+  </div>
+</body>
+</html>

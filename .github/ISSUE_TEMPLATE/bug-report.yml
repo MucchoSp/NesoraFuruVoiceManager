@@ -1,0 +1,72 @@
+name: ボイスマネージャーの不具合報告
+description: キャラクター管理、試聴、導入・更新などの問題を報告します。
+title: "【ボイスマネージャー】"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **ここに投稿した内容は公開されます。** タイトルには現象を短く書いてください。
+        例「更新を確認すると一覧が空になる」
+
+        氏名、連絡先、保存先のパス、未公開の試聴文や制作データは載せないでください。
+        非公開の相談やセキュリティ上の問題はここに投稿しないでください。
+        データを失うおそれがある場合は、再現のために操作を繰り返す必要はありません。
+
+  - type: input
+    id: version
+    attributes:
+      label: ボイスマネージャーのバージョン
+      description: 「ヘルプ」→「バージョン情報…」で確認できます。起動できない場合は ZIP の版または「不明」で構いません。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 発生するまでの操作
+      description: 導入・更新では、どの部品をどの版からどの版へ変更したかったか、分かる範囲で記入してください。
+      placeholder: |
+        - 「アプリケーション」タブを開く
+        - 「更新を確認…」を押す
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 実際に起きたこと
+      description: エラーが出た場合は、個人名やファイルの場所を伏せて要点だけを書いてください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待していた動作
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: 発生頻度
+      options:
+        - 毎回
+        - ときどき
+        - 一度だけ
+        - 不明・再確認していない
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 環境情報（任意）
+      description: |
+        ボイスマネージャーの「ヘルプ」→「環境情報…」で内容を確認し、「全文をコピー」から貼り付けられます。
+        キャラクターなどの件数は不要です。マネージャーが使えない場合は Windows の版など分かる範囲で構いません。
+      render: text
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公開前の確認
+      options:
+        - label: タイトル、本文、添付した画像などに、個人情報や非公開の内容が含まれていないことを確認しました。
+          required: true

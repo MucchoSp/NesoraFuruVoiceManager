@@ -9,7 +9,7 @@ import wave
 import zipfile
 
 
-def check(bundle):
+def check(bundle, compare_text=None):
     with tempfile.TemporaryDirectory(prefix="NesoraManager-") as tmp:
         root = Path(tmp) / "音諳 テスト" / "NesoraFuru"
         with zipfile.ZipFile(bundle) as z:
@@ -37,8 +37,9 @@ def check(bundle):
                 with wave.open(str(job) + ".wav") as audio:
                     assert (audio.getnchannels(), audio.getframerate(), audio.getsampwidth()) == (1, 48000, 2)
                     count = audio.getnframes()
-                    assert 0 < count <= 48000 * 30 and any(audio.readframes(count))
-                    return count
+                    pcm = audio.readframes(count)
+                    assert 0 < count <= 48000 * 30 and len(pcm) == count * 2 and any(pcm)
+                    return pcm
 
         voices = sorted((root / "voices").rglob("voice.json"))
         assert voices
@@ -48,13 +49,22 @@ def check(bundle):
             render(file.parent, sample.get("text") or "こんにちは。")
             render(file.parent, sample.get("aques") or "ア'メ。", True)
         print("PASS standalone manager, normal and AquesTalk:", len(voices), "styles", flush=True)
+        if compare_text:
+            groups = {}
+            for file in voices:
+                pcm = render(file.parent, compare_text)
+                groups.setdefault(pcm, []).append(file.parent.relative_to(root / "voices").as_posix())
+            print("Distinct PCM outputs:", len(groups), "of", len(voices), flush=True)
+            for paths in groups.values():
+                if len(paths) > 1:
+                    print("REVIEW identical PCM:", paths, flush=True)
         folder = voices[0].parent
         rules = folder / "prosody.json"
         if rules.exists():
             rules.unlink()
-        normal = render(folder, "カ'カ。", True)
+        normal = len(render(folder, "カ'カ。", True))
         rules.write_text('{"duration":{"phoneMs":{"k":190},"compensation":0}}', encoding="utf8")
-        assert render(folder, "カ'カ。", True) != normal
+        assert len(render(folder, "カ'カ。", True)) != normal
         rules.write_text("{broken", encoding="utf8")
         render(folder, "こんにちは。", error="nesora_set_rule_analyzer_from_file")
         rules.unlink()
@@ -69,4 +79,6 @@ def check(bundle):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("bundle", type=Path)
-    check(parser.parse_args().bundle)
+    parser.add_argument("--compare-text", help="Report styles producing identical PCM for this sentence")
+    args = parser.parse_args()
+    check(args.bundle, args.compare_text)
